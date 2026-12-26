@@ -1,0 +1,178 @@
+[
+  {
+    "id": "blue_lagoon_night",
+    "type": "hdri",
+    "license": "CC0 1.0",
+    "source": "https://polyhaven.com/a/blue_lagoon_night",
+    "local": "textures/hdri/blue_lagoon_night_2k.hdr"
+  },
+  {
+    "id": "blaubeuren_night",
+    "type": "hdri",
+    "license": "CC0 1.0",
+    "source": "https://polyhaven.com/a/blaubeuren_night",
+    "local": "textures/hdri/blaubeuren_night_2k.hdr"
+  },
+  {
+    "id": "white_sandstone_blocks_02",
+    "type": "texture",
+    "license": "CC0 1.0",
+    "source": "https://polyhaven.com/a/white_sandstone_blocks_02",
+    "files": {
+      "Diffuse": "textures/cathedral/white_sandstone_blocks_02/diffuse.jpg",
+      "Rough": "textures/cathedral/white_sandstone_blocks_02/rough.jpg",
+      "nor_gl": "textures/cathedral/white_sandstone_blocks_02/nor_gl.jpg"
+    }
+  },
+  {
+    "id": "sandstone_blocks_04",
+    "type": "texture",
+    "license": "CC0 1.0",
+    "source": "https://polyhaven.com/a/sandstone_blocks_04",
+    "files": {
+      "Diffuse": "textures/cathedral/sandstone_blocks_04/diffuse.jpg",
+      "Rough": "textures/cathedral/sandstone_blocks_04/rough.jpg",
+      "nor_gl": "textures/cathedral/sandstone_blocks_04/nor_gl.jpg"
+    }
+  },
+  {
+    "id": "marble_01",
+    "type": "texture",
+    "license": "CC0 1.0",
+    "source": "https://polyhaven.com/a/marble_01",
+    "files": {
+      "Diffuse": "textures/cathedral/marble_01/diffuse.jpg",
+      "Rough": "textures/cathedral/marble_01/rough.jpg",
+      "nor_gl": "textures/cathedral/marble_01/nor_gl.jpg"
+    }
+  },
+  {
+    "id": "slate_floor",
+    "type": "texture",
+    "license": "CC0 1.0",
+    "source": "https://polyhaven.com/a/slate_floor",
+    "files": {
+      "Diffuse": "textures/cathedral/slate_floor/diffuse.jpg",
+      "Rough": "textures/cathedral/slate_floor/rough.jpg",
+      "nor_gl": "textures/cathedral/slate_floor/nor_gl.jpg"
+    }
+  },
+  {
+    "id": "roof_slates_02",
+    "type": "texture",
+    "license": "CC0 1.0",
+    "source": "https://polyhaven.com/a/roof_slates_02",
+    "files": {
+      "Diffuse": "textures/cathedral/roof_slates_02/diffuse.jpg",
+      "Rough": "textures/cathedral/roof_slates_02/rough.jpg",
+      "nor_gl": "textures/cathedral/roof_slates_02/nor_gl.jpg"
+    }
+  },
+  {
+    "id": "cobblestone_pavement",
+    "type": "texture",
+    "license": "CC0 1.0",
+    "source": "https://polyhaven.com/a/cobblestone_pavement",
+    "files": {
+      "Diffuse": "textures/cathedral/cobblestone_pavement/diffuse.jpg",
+      "Rough": "textures/cathedral/cobblestone_pavement/rough.jpg",
+      "nor_gl": "textures/cathedral/cobblestone_pavement/nor_gl.jpg"
+    }
+  },
+  {
+    "id": "granite_tile",
+    "type": "texture",
+    "license": "CC0 1.0",
+    "source": "https://polyhaven.com/a/granite_tile",
+    "files": {
+      "Diffuse": "textures/cathedral/granite_tile/diffuse.jpg",
+      "Rough": "textures/cathedral/granite_tile/rough.jpg",
+      "nor_gl": "textures/cathedral/granite_tile/nor_gl.jpg"
+    }
+  },
+  {
+    "id": "dark_wood",
+    "type": "texture",
+    "license": "CC0 1.0",
+    "source": "https://polyhaven.com/a/dark_wood",
+    "files": {
+      "Diffuse": "textures/cathedral/dark_wood/diffuse.jpg",
+      "Rough": "textures/cathedral/dark_wood/rough.jpg",
+      "nor_gl": "textures/cathedral/dark_wood/nor_gl.jpg"
+    }
+  },
+  {
+    "id": "black_oak_veneer",
+    "type": "texture",
+    "license": "CC0 1.0",
+    "source": "https://polyhaven.com/a/black_oak_veneer",
+    "files": {
+      "Diffuse": "textures/cathedral/black_oak_veneer/diffuse.jpg",
+      "Rough": "textures/cathedral/black_oak_veneer/rough.jpg",
+      "nor_gl": "textures/cathedral/black_oak_veneer/nor_gl.jpg"
+    }
+  },
+  {
+    "id": "gothic_statue",
+    "type": "model",
+    "license": "CC0 1.0",
+    "source": "https://polyhaven.com/a/gothic_statue",
+    "local": "models/polyhaven/gothic_statue/gothic_statue_1k.gltf"
+  },
+  {
+    "id": "brass_candleholders",
+    "type": "model",
+    "license": "CC0 1.0",
+    "source": "https://polyhaven.com/a/brass_candleholders",
+    "local": "models/polyhaven/brass_candleholders/brass_candleholders_1k.gltf"
+  },
+  {
+    "id": "wooden_candlestick",
+    "type": "model",
+    "license": "CC0 1.0",
+    "source": "https://polyhaven.com/a/wooden_candlestick",
+    "local": "models/polyhaven/wooden_candlestick/wooden_candlestick_1k.gltf"
+  },
+  {
+    "id": "lantern_chandelier_01",
+    "type": "model",
+    "license": "CC0 1.0",
+    "source": "https://polyhaven.com/a/lantern_chandelier_01",
+    "local": "models/polyhaven/lantern_chandelier_01/lantern_chandelier_01_1k.gltf"
+  },
+  {
+    "id": "street_lamp_01",
+    "type": "model",
+    "license": "CC0 1.0",
+    "source": "https://polyhaven.com/a/street_lamp_01",
+    "local": "models/polyhaven/street_lamp_01/street_lamp_01_1k.gltf"
+  },
+  {
+    "id": "painted_wooden_bench",
+    "type": "model",
+    "license": "CC0 1.0",
+    "source": "https://polyhaven.com/a/painted_wooden_bench",
+    "local": "models/polyhaven/painted_wooden_bench/painted_wooden_bench_1k.gltf"
+  },
+  {
+    "id": "marble_bust_01",
+    "type": "model",
+    "license": "CC0 1.0",
+    "source": "https://polyhaven.com/a/marble_bust_01",
+    "local": "models/polyhaven/marble_bust_01/marble_bust_01_1k.gltf"
+  },
+  {
+    "id": "brass_vase_01",
+    "type": "model",
+    "license": "CC0 1.0",
+    "source": "https://polyhaven.com/a/brass_vase_01",
+    "local": "models/polyhaven/brass_vase_01/brass_vase_01_1k.gltf"
+  },
+  {
+    "id": "planter_box_01",
+    "type": "model",
+    "license": "CC0 1.0",
+    "source": "https://polyhaven.com/a/planter_box_01",
+    "local": "models/polyhaven/planter_box_01/planter_box_01_1k.gltf"
+  }
+]

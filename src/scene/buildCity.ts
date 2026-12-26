@@ -254,9 +254,9 @@ export function buildCity(): CityHandles {
   const cathGroup = new THREE.Group();
   cathGroup.name = 'Cathedral_Anchor';
   // Positioned right in the misty skyline corridor at Z = -205!
-  // Base sits lower (-58m) so twin spires (height ~152m*0.62 = 94m) crown cleanly at Y ≈ +36m right across the upper-center panoramic glass!
-  cathGroup.position.set(4.0, -58.0, -205.0);
-  cathGroup.scale.setScalar(0.64);
+  // Matches the Phase 2 Cathedral of Sacred Light (79m tall -> scaled 1.22x to ~96m crowning gracefully in north window!)
+  cathGroup.position.set(4.0, -60.0, -205.0);
+  cathGroup.scale.setScalar(1.22);
   group.add(cathGroup);
 
   // Soft vertical volumetric light pillar cradling the Gothic Cathedral spires (subtle Journey poetic beam!)

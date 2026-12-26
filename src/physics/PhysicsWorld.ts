@@ -5,6 +5,7 @@ export interface PlayerMoveResult {
   y: number;
   z: number;
   grounded: boolean;
+  landed: boolean;
 }
 
 /**
@@ -18,6 +19,12 @@ export class PhysicsWorld {
   private capsuleBody!: RAPIER.RigidBody;
   private capsuleCollider!: RAPIER.Collider;
   private ready = false;
+  private readonly gravity = 18.5;
+  private readonly jumpSpeed = 5.4; // crisp ~0.78m jump inside penthouse
+  private vy = 0;
+  private wasGrounded = true;
+  private coyoteTimer = 0;
+  private jumpBufferTimer = 0;
 
   async init(spawnX: number, spawnEyeY: number, spawnZ: number): Promise<void> {
     await RAPIER.init();
@@ -27,8 +34,9 @@ export class PhysicsWorld {
     const capsuleR = 0.24;
     const startCenterY = spawnEyeY - (capsuleHalfH + capsuleR) + 0.05;
 
-    // Ground slab
+    // Ground slab & ceiling clamp so player cannot jump out of the penthouse!
     this.addStaticBox(0, -0.1, 0, 14.0, 0.2, 10.0);
+    this.addStaticBox(0, 3.45, 0, 14.0, 0.2, 10.0);
     // Bedroom raised platform (+0.20m) in SW (Three.js: X -5.8..-2.25, Z +0.55..+3.80)
     this.addStaticBox(-4.02, 0.10, 2.18, 3.56, 0.20, 3.26);
 
@@ -96,11 +104,36 @@ export class PhysicsWorld {
     this.world.createCollider(RAPIER.ColliderDesc.cuboid(wx * 0.5, wy * 0.5, wz * 0.5), rb);
   }
 
+  requestJump(): void {
+    this.jumpBufferTimer = 0.12;
+  }
+
   move(dx: number, dz: number, dt: number): PlayerMoveResult {
     if (!this.ready) {
-      return { x: 0, y: 1.62, z: 3.0, grounded: true };
+      return { x: 0, y: 1.62, z: 3.0, grounded: true, landed: false };
     }
-    const desired = { x: dx, y: -9.81 * Math.min(dt, 0.05), z: dz };
+    const stepDt = Math.min(dt, 0.05);
+
+    if (this.wasGrounded) {
+      this.coyoteTimer = 0.12;
+    } else {
+      this.coyoteTimer = Math.max(0, this.coyoteTimer - stepDt);
+    }
+    this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - stepDt);
+
+    if (this.jumpBufferTimer > 0 && this.coyoteTimer > 0) {
+      this.vy = this.jumpSpeed;
+      this.jumpBufferTimer = 0;
+      this.coyoteTimer = 0;
+      this.wasGrounded = false;
+      this.controller.disableSnapToGround();
+    } else if (!this.wasGrounded) {
+      this.vy = Math.max(-18.0, this.vy - this.gravity * stepDt);
+    } else {
+      this.vy = -2.0;
+    }
+
+    const desired = { x: dx, y: this.vy * stepDt, z: dz };
     this.controller.computeColliderMovement(this.capsuleCollider, desired);
     const corrected = this.controller.computedMovement();
     const t = this.capsuleBody.translation();
@@ -110,17 +143,30 @@ export class PhysicsWorld {
     this.capsuleBody.setNextKinematicTranslation({ x: nextX, y: nextY, z: nextZ });
     this.world.step();
 
+    const grounded = this.controller.computedGrounded() && this.vy <= 0.1;
+    const landed = !this.wasGrounded && grounded && this.vy < -1.5;
+    if (grounded) {
+      this.vy = 0;
+      this.controller.enableSnapToGround(0.25);
+    } else if (this.vy > 0 && corrected.y < desired.y * 0.4) {
+      this.vy = 0;
+    }
+    this.wasGrounded = grounded;
+
     // Return camera eye height (~0.77m above capsule center)
     return {
       x: nextX,
       y: nextY + 0.77,
       z: nextZ,
-      grounded: this.controller.computedGrounded(),
+      grounded,
+      landed,
     };
   }
 
   teleport(x: number, eyeY: number, z: number): void {
     if (!this.ready) return;
+    this.vy = 0;
+    this.wasGrounded = true;
     this.capsuleBody.setTranslation({ x, y: eyeY - 0.77, z }, true);
     this.world.step();
   }

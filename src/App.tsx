@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Lamp, Music, Armchair, CloudRain } from 'lucide-react';
+import { Lamp, Music, Armchair, CloudRain, Church, Building2, Flame, MessageCircle } from 'lucide-react';
 import { EmberCityEngine, type HUDState } from './scene/EmberCityEngine';
+import { SISTER_SERENE_DIALOGUE } from './cathedral/cathedralConstants';
 
 export default function App() {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -12,6 +13,10 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const [backend, setBackend] = useState('');
   const [hud, setHud] = useState<HUDState>({
+    activeScene: 'apartment',
+    loadingCathedral: false,
+    cathedralLoadLabel: '',
+    cathedralLoadPct: 0,
     lightsOn: true,
     musicOn: true,
     seated: false,
@@ -19,6 +24,8 @@ export default function App() {
     pointerLocked: false,
     rainLevel: 1.0,
     fps: 60,
+    cathedral: null,
+    dialogueIndex: null,
   });
 
   useEffect(() => {
@@ -135,6 +142,106 @@ export default function App() {
         </div>
       )}
 
+      {/* Seamless loading veil when entering Cathedral for the first time */}
+      {hud.loadingCathedral && (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'rgba(10, 18, 42, 0.90)',
+            backdropFilter: 'blur(8px)',
+            zIndex: 30,
+          }}
+        >
+          <div style={{ letterSpacing: '0.28em', fontSize: 12, color: 'rgba(244,202,140,0.85)', marginBottom: 12 }}>
+            CATHEDRAL OF SACRED LIGHT
+          </div>
+          <div style={{ fontSize: 28, fontWeight: 300, letterSpacing: '0.2em', color: '#f5ece0' }}>
+            圣光大教堂
+          </div>
+          <div style={{ marginTop: 32, width: 240, height: 2, background: 'rgba(255,255,255,0.14)', borderRadius: 2, overflow: 'hidden' }}>
+            <div style={{ width: `${hud.cathedralLoadPct}%`, height: '100%', background: 'linear-gradient(90deg, #7ea6d9, #f2be78)', transition: 'width 0.3s ease' }} />
+          </div>
+          <div style={{ marginTop: 12, fontSize: 12, color: 'rgba(220,224,235,0.72)' }}>{hud.cathedralLoadLabel}</div>
+        </div>
+      )}
+
+      {/* Minimalist scene switcher (Apartment <-> Cathedral) top-left */}
+      {entered && (
+        <div style={{ position: 'absolute', top: 18, left: 20, zIndex: 12, display: 'flex', gap: 8 }}>
+          <button
+            onClick={() => engineRef.current?.switchScene(hud.activeScene === 'apartment' ? 'cathedral' : 'apartment')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '6px 14px',
+              borderRadius: 999,
+              border: '1px solid rgba(244, 202, 140, 0.30)',
+              background: 'rgba(12, 18, 36, 0.46)',
+              color: '#f4e8d2',
+              fontSize: 12,
+              letterSpacing: '0.08em',
+              backdropFilter: 'blur(10px)',
+              cursor: 'pointer',
+            }}
+          >
+            {hud.activeScene === 'apartment' ? <Church size={14} /> : <Building2 size={14} />}
+            <span>{hud.activeScene === 'apartment' ? '前往圣光大教堂 G' : '返回公寓 G'}</span>
+          </button>
+        </div>
+      )}
+
+      {/* Minimalist Poetic Dialogue Overlay for Sister Serene */}
+      {entered && hud.activeScene === 'cathedral' && hud.dialogueIndex !== null && (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: 84,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            width: 'min(620px, 88vw)',
+            padding: '18px 24px',
+            borderRadius: 16,
+            background: 'rgba(12, 18, 36, 0.78)',
+            border: '1px solid rgba(244, 202, 140, 0.28)',
+            backdropFilter: 'blur(14px)',
+            color: '#f5ece0',
+            zIndex: 18,
+          }}
+        >
+          <div style={{ fontSize: 12, letterSpacing: '0.18em', color: '#f2cb8a', marginBottom: 8 }}>
+            {SISTER_SERENE_DIALOGUE[hud.dialogueIndex].speaker}
+          </div>
+          <div style={{ fontSize: 15, lineHeight: 1.75, color: 'rgba(245, 238, 226, 0.94)', marginBottom: 14 }}>
+            {SISTER_SERENE_DIALOGUE[hud.dialogueIndex].text}
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {SISTER_SERENE_DIALOGUE[hud.dialogueIndex].replies.map((r, i) => (
+              <button
+                key={i}
+                onClick={() => engineRef.current?.selectDialogueReply(r.next)}
+                style={{
+                  padding: '6px 14px',
+                  borderRadius: 999,
+                  border: '1px solid rgba(244, 202, 140, 0.35)',
+                  background: 'rgba(238, 186, 118, 0.14)',
+                  color: '#f8e5c4',
+                  fontSize: 12,
+                  cursor: 'pointer',
+                }}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Ultra-minimal unobtrusive HUD once inside */}
       {entered && (
         <>
@@ -158,38 +265,73 @@ export default function App() {
               zIndex: 10,
             }}
           >
-            <button
-              onClick={() => engineRef.current?.toggleSit()}
-              style={pillStyle(hud.seated || hud.nearSofa)}
-              title="坐在沙发 / 起身 (E)"
-            >
-              <Armchair size={14} />
-              <span>{hud.seated ? '起身 E' : '静坐 E'}</span>
-            </button>
-            <button
-              onClick={() => engineRef.current?.toggleLights()}
-              style={pillStyle(hud.lightsOn)}
-              title="主灯开关 (L)"
-            >
-              <Lamp size={14} />
-              <span>{hud.lightsOn ? '主灯 L' : '夜灯 L'}</span>
-            </button>
-            <button
-              onClick={() => engineRef.current?.toggleMusic()}
-              style={pillStyle(hud.musicOn)}
-              title="唱片音乐 (M)"
-            >
-              <Music size={14} />
-              <span>{hud.musicOn ? '音乐 M' : '静音 M'}</span>
-            </button>
-            <button
-              onClick={() => engineRef.current?.cycleRain()}
-              style={pillStyle(true)}
-              title="雨势调节 (R)"
-            >
-              <CloudRain size={14} />
-              <span>雨声 R</span>
-            </button>
+            {hud.activeScene === 'apartment' ? (
+              <>
+                <button
+                  onClick={() => engineRef.current?.toggleSit()}
+                  style={pillStyle(hud.seated || hud.nearSofa)}
+                  title="坐在沙发 / 起身 (E)"
+                >
+                  <Armchair size={14} />
+                  <span>{hud.seated ? '起身 E' : '静坐 E'}</span>
+                </button>
+                <button
+                  onClick={() => engineRef.current?.toggleLights()}
+                  style={pillStyle(hud.lightsOn)}
+                  title="主灯开关 (L)"
+                >
+                  <Lamp size={14} />
+                  <span>{hud.lightsOn ? '主灯 L' : '夜灯 L'}</span>
+                </button>
+                <button
+                  onClick={() => engineRef.current?.toggleMusic()}
+                  style={pillStyle(hud.musicOn)}
+                  title="唱片音乐 (M)"
+                >
+                  <Music size={14} />
+                  <span>{hud.musicOn ? '音乐 M' : '静音 M'}</span>
+                </button>
+                <button
+                  onClick={() => engineRef.current?.cycleRain()}
+                  style={pillStyle(true)}
+                  title="雨势调节 (R)"
+                >
+                  <CloudRain size={14} />
+                  <span>雨声 R</span>
+                </button>
+              </>
+            ) : (
+              <>
+                {hud.cathedral?.nearSister && hud.dialogueIndex === null && (
+                  <button onClick={() => engineRef.current?.handleCathedralInteract()} style={pillStyle(true)}>
+                    <MessageCircle size={14} />
+                    <span>交谈 E</span>
+                  </button>
+                )}
+                {hud.cathedral?.nearCandle && (
+                  <button onClick={() => engineRef.current?.handleCathedralInteract()} style={pillStyle(true)}>
+                    <Flame size={14} />
+                    <span>点烛 E</span>
+                  </button>
+                )}
+                <button
+                  onClick={() => engineRef.current?.toggleCathedralSit()}
+                  style={pillStyle(Boolean(hud.seated || hud.cathedral?.nearPew))}
+                  title="坐在长椅 / 起身 (E)"
+                >
+                  <Armchair size={14} />
+                  <span>{hud.seated ? '起身 E' : '静坐 E'}</span>
+                </button>
+                <button
+                  onClick={() => engineRef.current?.toggleMusic()}
+                  style={pillStyle(hud.musicOn)}
+                  title="管风琴与圣咏 (M)"
+                >
+                  <Music size={14} />
+                  <span>{hud.musicOn ? '圣咏 M' : '静音 M'}</span>
+                </button>
+              </>
+            )}
           </div>
 
           {!hud.pointerLocked && !hud.seated && (
@@ -209,7 +351,7 @@ export default function App() {
                 cursor: 'pointer',
               }}
             >
-              点击画面锁定视角 / 按住拖拽环视 · WASD 移动
+              点击画面锁定视角 / 按住拖拽环视 · WASD 移动 · 空格 跳跃
             </div>
           )}
         </>

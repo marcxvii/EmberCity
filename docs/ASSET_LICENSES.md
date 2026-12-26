@@ -47,3 +47,38 @@
 - **画作纹理**：`src/scene/artTextures.ts` 生成的《Journey》风格沙漠信标、《ABZÛ》风格深海神庙柱廊、暮色月升山峦、几何编织地毯、曲面显示器界面与极简城市霓虹铭牌。
 - **自定义 TSL 着色器**：`src/materials/tslShaders.ts` 实现午夜穹顶、落地窗动态雨痕、城市建筑世界空间程序化窗格与空气透视雾效、大教堂垂直光柱与湿润露台涟漪。
 - **音频引擎**：`src/audio/AudioEngine.ts` 基于 Web Audio API 实时合成的立体声玻璃雨声（随距窗远近动态滤波）、远景城市低频底噪、黑胶微噪、木地板/地毯脚步声与舒缓毛毡钢琴环境乐。
+
+---
+
+## 5. 第二阶段《圣光大教堂》新增资产与许可证
+
+### 5.1 原创 Blender 建筑与动画重定向资产
+| 文件 | 源文件 / 脚本 | 说明 |
+| --- | --- | --- |
+| `public/models/cathedral_full.glb` | `blender/ember_city_cathedral_v2.blend` / `blender/scripts/build_cathedral_full.py` | 圣光大教堂完整内景、外景与前广场（6 跨 32m 高树状肋拱中殿、38m 八角交叉穹顶、7 边放射状后殿、双 70m 巴黎圣母院式钟楼、79m 镂空交叉尖塔、飞扶壁、管风琴、天使祭坛、16 排哥特长椅、4 座祈愿烛台、前广场镜面水池） |
+| `public/models/gothic_cathedral.glb` | `blender/scripts/build_cathedral_full.py` | 由第二阶段外景集合同源导出的远景剪影，确保公寓北窗视角与实地教堂完全一致 |
+| `public/models/npc/animated/*.glb` | `blender/scripts/build_npcs_animated.py` | 基于 Quaternius CC0 人物模型与 UAL 骨骼动作，通过世界空间四元数增量重定向并统一低饱和度教堂服饰配色 |
+
+### 5.2 Poly Haven CC0 教堂 PBR 贴图、HDRI 与雕塑道具（CC0 1.0 Public Domain）
+完整下载清单见 `docs/polyhaven_cathedral_manifest.json`：
+- **HDRI**：`blue_lagoon_night_2k.hdr`、`blaubeuren_night_2k.hdr`
+- **PBR 贴图（1K）**：`white_sandstone_blocks_02`、`sandstone_blocks_04`、`marble_01`、`slate_floor`、`roof_slates_02`、`cobblestone_pavement`、`granite_tile`、`dark_wood`、`black_oak_veneer`
+- **3D 道具与雕塑**：`gothic_statue`（侧廊与圣所守护雕像）、`brass_candleholders`（祭坛烛台）、`wooden_candlestick`、`lantern_chandelier_01`、`street_lamp_01`（广场复古路灯）、`painted_wooden_bench`（广场长椅）、`marble_bust_01`、`brass_vase_01`、`planter_box_01`
+
+### 5.3 Quaternius CC0 风格化人物模型与动作库（CC0 1.0 Public Domain）
+- **人物与树木源镜像**：`trebeljahr/quaternius-showcase`（`modular_men`、`modular_women`、`nature_pack` 白桦树 `birch_1/2.glb`），原始作者 **Quaternius**（https://quaternius.com/），许可 **CC0 1.0 Public Domain**。
+- **Universal Animation Library (UAL)**：`J-Ponzo/gltf-universal-animation-library`（原始作者 **Quaternius**，许可 **CC0 1.0 Public Domain**），提取 `Idle_Loop`、`Walk_Formal_Loop`、`Sitting_Idle_Loop`、`Idle_Talking_Loop`、`Fixing_Kneeling`、`Interact`。
+
+### 5.4 Wikimedia Commons 真实古典音乐与环境音
+完整元数据见 `docs/audio_manifest.json`：
+| 文件 | 曲目 / 内容 | 许可证 | 来源与署名 |
+| --- | --- | --- | --- |
+| `public/audio/organ_bach_bwv639.ogg` | J. S. Bach — *Ich ruf zu dir, Herr Jesu Christ*, BWV 639（Heilig-Geist 管风琴实录） | **CC0 1.0** | 演奏：Yeonju Sarah Kim；Wikimedia Commons |
+| `public/audio/choir_ave_maria.ogg` | *Schola Gregoriana — Ave Maria*（格里高利圣咏实录） | **CC BY-SA 3.0** | Wikimedia Commons（*File:Schola_Gregoriana-Ave_Maria.ogg*），按 CC BY-SA 3.0 保留署名与同许可共享说明 |
+| `public/audio/bell_cathedral_chime.ogg` | 圣尼古拉大教堂钟声实录 | **CC0 1.0** | Zabuhailo；Wikimedia Commons |
+| `public/audio/bell_downs.ogg` | 大教堂远景钟声 | **Public domain** | Wikimedia Commons |
+| `public/audio/ambience_wind_night.ogg` | 室外风声与夜境环境音 | **Public domain** | Wikimedia Commons |
+
+### 5.5 程序化教堂艺术资源（项目原创）
+- **彩窗与地毯纹理**：`src/cathedral/cathedralTextures.ts`（铅条彩绘尖窗、12 瓣径向玫瑰花窗、地面彩窗投影贴花、蓝金几何编织中轴地毯、微尘粒子纹理）。
+- **TSL 着色器**：`src/cathedral/cathedralShaders.ts`（暮光钴蓝穹顶与圆形微星、菲涅尔柔边体积光束、彩窗呼吸发光、雨后微湿花岗岩广场、浅水镜面水池、多相位烛火）。

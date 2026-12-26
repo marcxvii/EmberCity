@@ -26,15 +26,31 @@ node tests/capture.mjs
 ```
 
 ## 交互操作
+### 第一阶段：58层雨夜公寓
 - **点击「进入公寓」**：解锁音频与鼠标自由环视
 - **`WASD` / 方向键**：自由行走（`Shift` 轻快移动）
 - **`E`**：坐在沙发欣赏雨夜城市 / 起身
 - **`L`**：开关主要室内照明（切换主灯模式 / 私密夜灯氛围）
 - **`M`**：播放 / 暂停黑胶唱片音乐（唱片同步旋转）
 - **`R`**：切换雨势强弱
+- **`G`** 或左上角按钮：无缝前往 **圣光大教堂**
+
+### 第二阶段：圣光大教堂
+- **`WASD` / 方向键**：自由探索前广场、正门石阶、门厅、32m 高中殿、侧廊、圣所与长椅区（`Shift` 轻快行走）
+- **`E`**：情景交互 —— 靠近 **守灯人·瑟琳** 交谈 / 靠近未点亮祈愿蜡烛点烛 / 靠近空闲长椅静坐或起身
+- **`M`**：开关空间管风琴、圣咏与环境声
+- **`G`** 或左上角按钮：随时返回 **58层公寓**
+
+## 验收脚本
+```powershell
+npm run build
+node tests/capture.mjs           # 第一阶段公寓 WebGPU 截图
+node tests/capture_cathedral.mjs # 第二阶段大教堂 WebGPU 截图 + 交互与回归检查
+```
 
 ## 文档与资产
-- 美术方向与空间规划：[docs/ART_DIRECTION.md](docs/ART_DIRECTION.md)
+- 第一阶段美术方向：[docs/ART_DIRECTION.md](docs/ART_DIRECTION.md)
+- 第二阶段美术方向：[docs/CATHEDRAL_ART_DIRECTION.md](docs/CATHEDRAL_ART_DIRECTION.md)
 - 资产来源与许可证：[docs/ASSET_LICENSES.md](docs/ASSET_LICENSES.md)
-- Blender 源文件：`blender/ember_city_apartment.blend`、`blender/ember_city_furniture.blend`、`blender/ember_city_cathedral.blend`
+- Blender 源文件：`blender/ember_city_apartment.blend`、`blender/ember_city_furniture.blend`、`blender/ember_city_cathedral_v2.blend`
 - 多视角 WebGPU 截图：`tests/screenshots/`
