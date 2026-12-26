@@ -71,7 +71,7 @@ export function buildCity(): CityHandles {
     color: new THREE.Color(PALETTE.cityAccentRose).multiplyScalar(1.45),
   });
 
-  // Helper to build a refined stepped skyscraper with setbacks, penthouse crown & rooftop beacon
+  // Subtle vertical light fin + horizontal sculpted pilasters on hero towers
   function addSteppedTower(
     x: number,
     z: number,

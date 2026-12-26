@@ -37,8 +37,11 @@ import { PhysicsWorld } from '../physics/PhysicsWorld';
 import { AudioEngine } from '../audio/AudioEngine';
 import { CathedralScene, type CathedralInteractionState } from '../cathedral/CathedralScene';
 import { CATHEDRAL_PRESETS, SISTER_SERENE_DIALOGUE } from '../cathedral/cathedralConstants';
+import { DistrictScene, type DistrictInteractionState } from '../district/DistrictScene';
+import { DISTRICT_PRESETS, DISTRICT_DIALOGUES, type NamedNPCId } from '../district/districtConstants';
 
-export type ActiveScene = 'apartment' | 'cathedral';
+export type ActiveScene = 'apartment' | 'district' | 'cathedral';
+export type QualityPreset = 'high' | 'medium' | 'low';
 
 export interface EngineCallbacks {
   onLoadProgress?: (label: string, pct: number) => void;
@@ -48,9 +51,13 @@ export interface EngineCallbacks {
 
 export interface HUDState {
   activeScene: ActiveScene;
-  loadingCathedral: boolean;
-  cathedralLoadLabel: string;
-  cathedralLoadPct: number;
+  loadingScene: ActiveScene | null;
+  loadingLabel: string;
+  loadingPct: number;
+  transitionBanner: string | null;
+  toast: string | null;
+  credits: number;
+  quality: QualityPreset;
   lightsOn: boolean;
   musicOn: boolean;
   seated: boolean;
@@ -59,7 +66,9 @@ export interface HUDState {
   rainLevel: number;
   fps: number;
   cathedral: CathedralInteractionState | null;
+  district: DistrictInteractionState | null;
   dialogueIndex: number | null;
+  districtDialogue: { npcId: NamedNPCId; index: number } | null;
 }
 
 function loadTex(
@@ -85,21 +94,39 @@ export class EmberCityEngine {
   private renderer!: THREE.WebGPURenderer;
   private pipeline!: THREE.RenderPipeline;
   private cathPipeline: THREE.RenderPipeline | null = null;
+  private distPipeline: THREE.RenderPipeline | null = null;
   private scene!: THREE.Scene;
   private camera!: THREE.PerspectiveCamera;
 
   private activeScene: ActiveScene = 'apartment';
   private cathedral: CathedralScene | null = null;
-  private loadingCathedral = false;
-  private cathedralLoadLabel = '';
-  private cathedralLoadPct = 0;
+  private district: DistrictScene | null = null;
+  private loadingScene: ActiveScene | null = null;
+  private loadingLabel = '';
+  private loadingPct = 0;
+  private transitionBanner: string | null = null;
+  private toast: string | null = null;
+  private toastTimer: number | null = null;
+  private credits = 80;
+  private quality: QualityPreset = 'high';
   private dialogueIndex: number | null = null;
+  private districtDialogue: { npcId: NamedNPCId; index: number } | null = null;
+
   private cathPlayerPos = new THREE.Vector3(0, 1.72, 56.0);
   private cathSavedPos = new THREE.Vector3(0, 1.72, 56.0);
   private cathSavedYaw = 0;
   private cathSavedPitch = 0;
   private cathSeated = false;
   private cathTargetPos = new THREE.Vector3();
+
+  private distPlayerPos = new THREE.Vector3(0, 1.78, 60.4);
+  private distSavedPos = new THREE.Vector3(0, 1.78, 60.4);
+  private distSavedYaw = 0;
+  private distSavedPitch = 0;
+  private distSeated = false;
+  private distTargetPos = new THREE.Vector3();
+  private distHasVisited = false;
+  private cathHasVisited = false;
 
   private physics = new PhysicsWorld();
   private audio = new AudioEngine();
@@ -918,6 +945,8 @@ export class EmberCityEngine {
       if (!e.repeat && !this.manualCameraOverride) {
         if (this.activeScene === 'apartment' && !this.seated) {
           this.physics.requestJump();
+        } else if (this.activeScene === 'district' && !this.distSeated && this.districtDialogue === null) {
+          this.district?.physics.requestJump();
         } else if (this.activeScene === 'cathedral' && !this.cathSeated && this.dialogueIndex === null) {
           this.cathedral?.physics.requestJump();
         }
@@ -929,12 +958,26 @@ export class EmberCityEngine {
       if (e.code === 'KeyM') this.toggleMusic();
       if (e.code === 'KeyE') this.toggleSit();
       if (e.code === 'KeyR') this.cycleRain();
-      if (e.code === 'KeyG') this.switchScene('cathedral');
+      if (e.code === 'KeyG') this.switchScene('district');
       if (e.code === 'Escape' && this.seated) this.toggleSit();
+    } else if (this.activeScene === 'district') {
+      if (e.code === 'KeyM') this.toggleMusic();
+      if (e.code === 'KeyE') this.handleDistrictInteract();
+      if (e.code === 'KeyG') this.switchScene('cathedral');
+      if (e.code === 'KeyH') this.switchScene('apartment');
+      if (e.code === 'Escape') {
+        if (this.districtDialogue !== null) {
+          this.districtDialogue = null;
+          this.emitHUD();
+        } else if (this.distSeated) {
+          this.toggleDistrictSit();
+        }
+      }
     } else {
       if (e.code === 'KeyM') this.toggleMusic();
       if (e.code === 'KeyE') this.handleCathedralInteract();
-      if (e.code === 'KeyG') this.switchScene('apartment');
+      if (e.code === 'KeyG') this.switchScene('district');
+      if (e.code === 'KeyH') this.switchScene('apartment');
       if (e.code === 'Escape') {
         if (this.dialogueIndex !== null) {
           this.dialogueIndex = null;
@@ -992,61 +1035,308 @@ export class EmberCityEngine {
     this.requestLockSafe();
     if (this.activeScene === 'apartment') {
       this.audio.unlock().catch(() => {});
+    } else if (this.activeScene === 'district') {
+      this.district?.audio.init().catch(() => {});
     } else {
       this.cathedral?.audio.init().catch(() => {});
     }
     this.emitHUD();
   }
 
-  async switchScene(target: ActiveScene): Promise<void> {
-    if (target === this.activeScene && !(target === 'cathedral' && !this.cathedral)) return;
+  private showToast(msg: string, ms = 2800): void {
+    this.toast = msg;
+    if (this.toastTimer !== null) clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => {
+      this.toast = null;
+      this.emitHUD();
+    }, ms);
+    this.emitHUD();
+  }
+
+  setQuality(q: QualityPreset): void {
+    this.quality = q;
+    const pr = q === 'high' ? Math.min(window.devicePixelRatio || 1, 2) : q === 'medium' ? 1.25 : 1.0;
+    this.renderer.setPixelRatio(pr);
+    const w = this.container.clientWidth || window.innerWidth;
+    const h = this.container.clientHeight || window.innerHeight;
+    this.renderer.setSize(w, h);
+    this.showToast(`画质已切换：${q === 'high' ? '高' : q === 'medium' ? '中' : '低'}`);
+  }
+
+  async switchScene(target: ActiveScene, viaLabel?: string): Promise<void> {
+    if (
+      target === this.activeScene &&
+      !(target === 'cathedral' && !this.cathedral) &&
+      !(target === 'district' && !this.district)
+    ) {
+      return;
+    }
+
+    const fromScene = this.activeScene;
     this.manualCameraOverride = false;
     this.dialogueIndex = null;
+    this.districtDialogue = null;
     this.seated = false;
     this.cathSeated = false;
+    this.distSeated = false;
+
+    // Preserve player position when leaving current zone
+    if (fromScene === 'apartment') {
+      this.savedStandingPos.copy(this.playerPos);
+      this.savedStandingYaw = this.yaw;
+      this.savedStandingPitch = this.pitch;
+    } else if (fromScene === 'district') {
+      this.distSavedPos.copy(this.distPlayerPos);
+      this.distSavedYaw = this.yaw;
+      this.distSavedPitch = this.pitch;
+    } else if (fromScene === 'cathedral') {
+      this.cathSavedPos.copy(this.cathPlayerPos);
+      this.cathSavedYaw = this.yaw;
+      this.cathSavedPitch = this.pitch;
+    }
+
+    if (viaLabel) {
+      this.transitionBanner = viaLabel;
+      this.emitHUD();
+    }
+
+    if (target === 'district') {
+      if (!this.district) {
+        this.loadingScene = 'district';
+        this.loadingLabel = '电梯下行 · 正在进入潮汐街区…';
+        this.loadingPct = 6;
+        this.emitHUD();
+        const dist = new DistrictScene();
+        await dist.load((lbl, pct) => {
+          this.loadingLabel = lbl;
+          this.loadingPct = pct;
+          this.emitHUD();
+        });
+        this.district = dist;
+        this.setupDistrictPostProcessing();
+        this.loadingScene = null;
+      }
+      this.activeScene = 'district';
+      this.audio.setMusicEnabled(false);
+      this.cathedral?.audio.setActive(false);
+      await this.district.audio.init().catch(() => {});
+      this.district.audio.setActive(true);
+      this.district.audio.playChime();
+
+      if (fromScene === 'cathedral') {
+        const sp = this.district.meta.spawnFromCathedral;
+        const st = this.district.meta.spawnFromCathedralTarget;
+        this.distPlayerPos.set(...sp);
+        this.district.physics.teleport(...sp);
+        this.camera.position.set(...sp);
+        this.lookAtPoint(new THREE.Vector3(...st));
+      } else if (!this.distHasVisited || fromScene === 'apartment') {
+        const sp = this.district.meta.spawnFromApartment;
+        const st = this.district.meta.spawnFromApartmentTarget;
+        this.distPlayerPos.set(...sp);
+        this.district.physics.teleport(...sp);
+        this.camera.position.set(...sp);
+        this.lookAtPoint(new THREE.Vector3(...st));
+      } else {
+        this.distPlayerPos.copy(this.distSavedPos);
+        this.district.physics.teleport(this.distSavedPos.x, this.distSavedPos.y, this.distSavedPos.z);
+        this.yaw = this.distSavedYaw;
+        this.pitch = this.distSavedPitch;
+      }
+      this.distHasVisited = true;
+      this.camera.fov = 55;
+      this.camera.updateProjectionMatrix();
+      this.renderer.toneMappingExposure = 1.04;
+      window.setTimeout(() => { this.transitionBanner = null; this.emitHUD(); }, 950);
+      this.emitHUD();
+      return;
+    }
 
     if (target === 'cathedral') {
       if (!this.cathedral) {
-        this.loadingCathedral = true;
-        this.cathedralLoadLabel = '正在前往圣光大教堂…';
-        this.cathedralLoadPct = 8;
+        this.loadingScene = 'cathedral';
+        this.loadingLabel = '正在前往圣光大教堂…';
+        this.loadingPct = 8;
         this.emitHUD();
         const cath = new CathedralScene();
         await cath.load((lbl, pct) => {
-          this.cathedralLoadLabel = lbl;
-          this.cathedralLoadPct = pct;
+          this.loadingLabel = lbl;
+          this.loadingPct = pct;
           this.emitHUD();
         });
         this.cathedral = cath;
         this.setupCathedralPostProcessing();
-        this.loadingCathedral = false;
+        this.loadingScene = null;
       }
       this.activeScene = 'cathedral';
       this.audio.setMusicEnabled(false);
+      this.district?.audio.setActive(false);
       await this.cathedral.audio.init().catch(() => {});
       this.cathedral.audio.setActive(true);
 
       const sp = this.cathedral.meta.spawnPlaza;
       const st = this.cathedral.meta.spawnPlazaTarget;
-      this.cathPlayerPos.set(...sp);
-      this.cathedral.physics.teleport(...sp);
+      if (!this.cathHasVisited || fromScene === 'district') {
+        this.cathPlayerPos.set(...sp);
+        this.cathedral.physics.teleport(...sp);
+        this.camera.position.set(...sp);
+        this.lookAtPoint(new THREE.Vector3(...st));
+      } else {
+        this.cathPlayerPos.copy(this.cathSavedPos);
+        this.cathedral.physics.teleport(this.cathSavedPos.x, this.cathSavedPos.y, this.cathSavedPos.z);
+        this.yaw = this.cathSavedYaw;
+        this.pitch = this.cathSavedPitch;
+      }
+      this.cathHasVisited = true;
       this.camera.fov = 54;
       this.camera.updateProjectionMatrix();
-      this.camera.position.set(...sp);
-      this.lookAtPoint(new THREE.Vector3(...st));
       this.renderer.toneMappingExposure = 0.96;
+      window.setTimeout(() => { this.transitionBanner = null; this.emitHUD(); }, 900);
       this.emitHUD();
-    } else {
-      this.activeScene = 'apartment';
-      this.cathedral?.audio.setActive(false);
-      this.audio.setMusicEnabled(true);
-      this.camera.fov = 54;
-      this.camera.updateProjectionMatrix();
-      this.camera.position.copy(this.playerPos);
-      this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
-      this.renderer.toneMappingExposure = 0.90;
-      this.emitHUD();
+      return;
     }
+
+    // Returning to 58F Penthouse Apartment
+    this.activeScene = 'apartment';
+    this.cathedral?.audio.setActive(false);
+    this.district?.audio.setActive(false);
+    this.audio.setMusicEnabled(true);
+    this.camera.fov = 54;
+    this.camera.updateProjectionMatrix();
+    this.playerPos.copy(this.savedStandingPos);
+    this.physics.teleport(this.playerPos.x, this.playerPos.y, this.playerPos.z);
+    this.camera.position.copy(this.playerPos);
+    this.yaw = this.savedStandingYaw;
+    this.pitch = this.savedStandingPitch;
+    this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+    this.renderer.toneMappingExposure = 0.90;
+    window.setTimeout(() => { this.transitionBanner = null; this.emitHUD(); }, 850);
+    this.emitHUD();
+  }
+
+  private setupDistrictPostProcessing(): void {
+    if (!this.district) return;
+    this.distPipeline = new THREE.RenderPipeline(this.renderer);
+    const prePass = pass(this.district.scene, this.camera);
+    prePass.transparent = false;
+    prePass.setMRT(mrt({ output: normalView }));
+    const preNormal = prePass.getTextureNode();
+    const preDepth = prePass.getTextureNode('depth');
+
+    const scenePass = pass(this.district.scene, this.camera);
+    const aoPass = ao(preDepth, preNormal, this.camera);
+    aoPass.resolutionScale = 0.5;
+    aoPass.radius.value = 0.55;
+    const aoTex = aoPass.getTextureNode();
+    scenePass.contextNode = builtinAOContext(mix(float(1.0), aoTex.sample(screenUV).r, float(0.55)));
+
+    const beauty = scenePass.getTextureNode();
+    // Restrained cinematic neon bloom (strictly glints, never orange/whiteout wash!)
+    const bloomPass = bloom(beauty, 0.20, 0.40, 0.96);
+    const combined = beauty.add(bloomPass);
+
+    const vDist = length(screenUV.sub(0.5).mul(vec3(1.16, 1.02, 0.0).xy));
+    const vig = smoothstep(0.95, 0.30, vDist).mul(0.20).add(0.80);
+    this.distPipeline.outputNode = vec4(clamp(combined.rgb.mul(vig), 0.0, 12.0), 1.0);
+  }
+
+  handleDistrictInteract(): void {
+    if (!this.district) return;
+    if (this.districtDialogue !== null) {
+      this.districtDialogue = null;
+      this.emitHUD();
+      return;
+    }
+    if (this.distSeated) {
+      this.toggleDistrictSit();
+      return;
+    }
+    const st = this.district.getInteractionState(this.distPlayerPos, this.distSeated);
+    if (st.nearNPC) {
+      if (document.pointerLockElement === this.renderer.domElement) document.exitPointerLock();
+      this.districtDialogue = { npcId: st.nearNPC.id, index: 0 };
+      this.emitHUD();
+    } else if (st.nearSeat) {
+      this.toggleDistrictSit();
+    } else if (st.nearElevator) {
+      this.district.audio.playChime();
+      this.switchScene('apartment', '电梯上行 · 1F → 58F 公寓');
+    } else if (st.nearSkywalkLift) {
+      this.district.audio.playChime();
+      if (this.distPlayerPos.y < 3.5) {
+        const tp = this.district.meta.skywalkLiftTop;
+        this.distPlayerPos.set(tp[0], tp[1] + 1.62, tp[2] - 2.0);
+        this.district.physics.teleport(this.distPlayerPos.x, this.distPlayerPos.y, this.distPlayerPos.z);
+        this.showToast('已抵达高架玻璃观景步道');
+      } else {
+        const gp = this.district.meta.skywalkLiftGround;
+        this.distPlayerPos.set(gp[0], gp[1] + 1.62, gp[2] - 2.8);
+        this.district.physics.teleport(this.distPlayerPos.x, this.distPlayerPos.y, this.distPlayerPos.z);
+        this.showToast('已返回潮汐街区地面');
+      }
+      this.emitHUD();
+    } else if (st.nearCathedralGate) {
+      this.switchScene('cathedral', '前往圣光大教堂前庭广场…');
+    }
+  }
+
+  selectDistrictReply(nextIndex?: number, buyItem?: { name: string; price: number }): void {
+    if (buyItem) {
+      if (this.credits >= buyItem.price) {
+        this.credits -= buyItem.price;
+        this.district?.audio.playChime();
+        this.showToast(`已购买「${buyItem.name}」（-¥${buyItem.price} · 余额 ¥${this.credits}）`);
+      } else {
+        this.showToast(`余额不足（需要 ¥${buyItem.price}，当前 ¥${this.credits}）`);
+      }
+    }
+    if (this.districtDialogue && typeof nextIndex === 'number') {
+      const nodes = DISTRICT_DIALOGUES[this.districtDialogue.npcId];
+      if (nextIndex >= 0 && nextIndex < nodes.length) {
+        this.districtDialogue = { npcId: this.districtDialogue.npcId, index: nextIndex };
+        this.emitHUD();
+        return;
+      }
+    }
+    this.districtDialogue = null;
+    this.emitHUD();
+  }
+
+  toggleDistrictSit(): void {
+    if (!this.district) return;
+    this.manualCameraOverride = false;
+    if (!this.distSeated) {
+      const seat = this.district.getNearestSeat(this.distPlayerPos);
+      if (!seat) return;
+      this.distSavedPos.copy(this.distPlayerPos);
+      this.distSavedYaw = this.yaw;
+      this.distSavedPitch = this.pitch;
+      this.distSeated = true;
+      this.distTargetPos.set(...seat.eye);
+      this.lookAtPoint(new THREE.Vector3(...seat.look));
+      this.showToast(`正在休憩 · ${seat.label}`);
+    } else {
+      this.distSeated = false;
+      this.distPlayerPos.copy(this.distSavedPos);
+      this.district.physics.teleport(this.distPlayerPos.x, this.distPlayerPos.y, this.distPlayerPos.z);
+      this.yaw = this.distSavedYaw;
+      this.pitch = this.distSavedPitch;
+    }
+    this.emitHUD();
+  }
+
+  applyDistrictPreset(id: string): void {
+    if (!this.district) return;
+    const p = DISTRICT_PRESETS.find((x) => x.id === id);
+    if (!p) return;
+    this.manualCameraOverride = true;
+    this.camera.fov = p.fov ?? 55;
+    this.camera.updateProjectionMatrix();
+    this.camera.position.set(...p.pos);
+    this.lookAtPoint(new THREE.Vector3(...p.target));
+    this.distPlayerPos.set(...p.pos);
+    this.distSeated = Boolean(p.seated);
+    this.emitHUD();
   }
 
   private setupCathedralPostProcessing(): void {
@@ -1165,6 +1455,9 @@ export class EmberCityEngine {
     if (this.activeScene === 'apartment') {
       this.audio.unlock();
       this.audio.setMusicEnabled(!this.audio.isMusicOn());
+    } else if (this.activeScene === 'district' && this.district) {
+      this.district.audio.init();
+      this.district.audio.setEnabled(!this.district.audio.isEnabled());
     } else if (this.cathedral) {
       this.cathedral.audio.init();
       this.cathedral.audio.setEnabled(!this.cathedral.audio.isEnabled());
@@ -1228,20 +1521,33 @@ export class EmberCityEngine {
     const cathState = this.activeScene === 'cathedral' && this.cathedral
       ? this.cathedral.getInteractionState(this.cathPlayerPos, this.cathSeated, this.dialogueIndex !== null)
       : null;
+    const distState = this.activeScene === 'district' && this.district
+      ? this.district.getInteractionState(this.distPlayerPos, this.distSeated)
+      : null;
     this.cb.onStateChange?.({
       activeScene: this.activeScene,
-      loadingCathedral: this.loadingCathedral,
-      cathedralLoadLabel: this.cathedralLoadLabel,
-      cathedralLoadPct: this.cathedralLoadPct,
+      loadingScene: this.loadingScene,
+      loadingLabel: this.loadingLabel,
+      loadingPct: this.loadingPct,
+      transitionBanner: this.transitionBanner,
+      toast: this.toast,
+      credits: this.credits,
+      quality: this.quality,
       lightsOn: this.lightsOn,
-      musicOn: this.activeScene === 'apartment' ? this.audio.isMusicOn() : (this.cathedral?.audio.isEnabled() ?? true),
-      seated: this.activeScene === 'apartment' ? this.seated : this.cathSeated,
+      musicOn: this.activeScene === 'apartment'
+        ? this.audio.isMusicOn()
+        : this.activeScene === 'district'
+          ? (this.district?.audio.isEnabled() ?? true)
+          : (this.cathedral?.audio.isEnabled() ?? true),
+      seated: this.activeScene === 'apartment' ? this.seated : this.activeScene === 'district' ? this.distSeated : this.cathSeated,
       nearSofa: this.isNearSofa(),
       pointerLocked: this.pointerLocked,
       rainLevel: this.rainLevel,
       fps: this.currentFps,
       cathedral: cathState,
+      district: distState,
       dialogueIndex: this.dialogueIndex,
+      districtDialogue: this.districtDialogue,
     });
   }
 
@@ -1249,28 +1555,40 @@ export class EmberCityEngine {
     (window as unknown as Record<string, unknown>).__emberCity = {
       backend: backendName,
       presets: CAMERA_PRESETS,
+      districtPresets: DISTRICT_PRESETS,
       cathedralPresets: CATHEDRAL_PRESETS,
       getScene: () => this.activeScene,
-      switchScene: (s: ActiveScene) => this.switchScene(s),
+      switchScene: (s: ActiveScene, via?: string) => this.switchScene(s, via),
+      setDistrictPreset: (id: string) => this.applyDistrictPreset(id),
       setCathedralPreset: (id: string) => this.applyCathedralPreset(id),
+      openDistrictDialogue: (npcId: NamedNPCId | null, idx = 0) => {
+        this.districtDialogue = npcId ? { npcId, index: idx } : null;
+        this.emitHUD();
+      },
+      buyDistrictItem: (name: string, price: number) => this.selectDistrictReply(undefined, { name, price }),
       openDialogue: (idx: number | null) => {
         this.dialogueIndex = idx;
         this.emitHUD();
       },
+      setQuality: (q: QualityPreset) => this.setQuality(q),
       lightCandle: () => this.cathedral?.lightNearestCandle(this.cathPlayerPos) ?? false,
       jump: () => {
         if (this.activeScene === 'cathedral') this.cathedral?.physics.requestJump();
+        else if (this.activeScene === 'district') this.district?.physics.requestJump();
         else this.physics.requestJump();
       },
       resumeWalkAt: (pos: [number, number, number], target: [number, number, number]) => {
         this.manualCameraOverride = false;
-        this.camera.fov = 54;
+        this.camera.fov = 55;
         this.camera.updateProjectionMatrix();
         this.camera.position.set(...pos);
         this.lookAtPoint(new THREE.Vector3(...target));
         if (this.activeScene === 'cathedral') {
           this.cathPlayerPos.set(...pos);
           this.cathedral?.physics.teleport(...pos);
+        } else if (this.activeScene === 'district') {
+          this.distPlayerPos.set(...pos);
+          this.district?.physics.teleport(...pos);
         } else {
           this.playerPos.set(...pos);
           this.physics.teleport(...pos);
@@ -1287,21 +1605,35 @@ export class EmberCityEngine {
         this.camera.position.set(...pos);
         this.lookAtPoint(new THREE.Vector3(...target));
         if (this.activeScene === 'cathedral') this.cathPlayerPos.set(...pos);
+        if (this.activeScene === 'district') this.distPlayerPos.set(...pos);
       },
       setLights: (on: boolean) => this.setLights(on),
+      getMemoryInfo: () => {
+        const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
+        return {
+          geometries: this.renderer.info.memory?.geometries ?? 0,
+          textures: this.renderer.info.memory?.textures ?? 0,
+          drawCalls: this.renderer.info.render?.drawCalls ?? 0,
+          triangles: this.renderer.info.render?.triangles ?? 0,
+          jsHeapMB: mem ? Math.round(mem.usedJSHeapSize / (1024 * 1024)) : null,
+        };
+      },
       getStats: () => ({
         backend: backendName,
         activeScene: this.activeScene,
         fps: this.currentFps,
+        credits: this.credits,
         lightsOn: this.lightsOn,
-        seated: this.activeScene === 'apartment' ? this.seated : this.cathSeated,
+        seated: this.activeScene === 'apartment' ? this.seated : this.activeScene === 'district' ? this.distSeated : this.cathSeated,
         rainLevel: this.rainLevel,
         yaw: this.yaw,
         pitch: this.pitch,
         pointerLocked: this.pointerLocked,
         playerPos: this.activeScene === 'apartment'
           ? [this.playerPos.x, this.playerPos.y, this.playerPos.z]
-          : [this.cathPlayerPos.x, this.cathPlayerPos.y, this.cathPlayerPos.z],
+          : this.activeScene === 'district'
+            ? [this.distPlayerPos.x, this.distPlayerPos.y, this.distPlayerPos.z]
+            : [this.cathPlayerPos.x, this.cathPlayerPos.y, this.cathPlayerPos.z],
       }),
     };
   }
@@ -1327,6 +1659,47 @@ export class EmberCityEngine {
     }
 
     // First-person movement & render branch per active scene
+    if (this.activeScene === 'district' && this.district && this.distPipeline) {
+      if (!this.manualCameraOverride && this.districtDialogue === null) {
+        if (this.distSeated) {
+          this.camera.position.lerp(this.distTargetPos, Math.min(1, dt * 4.5));
+          this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+        } else {
+          const moveFwd = (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) -
+                          (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0);
+          const moveStrafe = (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) -
+                             (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0);
+          const speed = this.keys.has('ShiftLeft') ? 6.2 : 3.6;
+          let dx = 0, dz = 0;
+          if (moveFwd !== 0 || moveStrafe !== 0) {
+            const sinY = Math.sin(this.yaw);
+            const cosY = Math.cos(this.yaw);
+            dx = (-sinY * moveFwd + cosY * moveStrafe) * speed * dt;
+            dz = (-cosY * moveFwd - sinY * moveStrafe) * speed * dt;
+          }
+          const res = this.district.physics.move(dx, dz, dt);
+          const moved = Math.hypot(res.x - this.distPlayerPos.x, res.z - this.distPlayerPos.z);
+          this.distPlayerPos.set(res.x, res.y, res.z);
+          this.camera.position.copy(this.distPlayerPos);
+          this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+          const inInt = (res.x < -8.8 && res.x > -20.5 && res.z > -2 && res.z < 12) || (Math.abs(res.x) < 7 && res.z > 64);
+          if (res.landed) {
+            this.district.audio.playStep(inInt);
+          } else if (moved > 0.004 && res.grounded) {
+            this.stepDist += moved;
+            if (this.stepDist > 0.72) {
+              this.stepDist = 0;
+              this.district.audio.playStep(inInt);
+            }
+          }
+        }
+      }
+      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+      this.district.update(this.elapsed, dt, this.distPlayerPos, fwd, this.districtDialogue?.npcId ?? null);
+      this.distPipeline.render();
+      return;
+    }
+
     if (this.activeScene === 'cathedral' && this.cathedral && this.cathPipeline) {
       if (!this.manualCameraOverride && this.dialogueIndex === null) {
         if (this.cathSeated) {
@@ -1431,7 +1804,9 @@ export class EmberCityEngine {
     dom?.removeEventListener('click', this.onCanvasClick);
     document.removeEventListener('pointerlockchange', this.onPointerLockChange);
     document.removeEventListener('pointerlockerror', this.onPointerLockError);
+    if (this.toastTimer !== null) clearTimeout(this.toastTimer);
     this.audio.dispose();
+    this.district?.dispose();
     this.cathedral?.dispose();
     this.renderer?.dispose();
     if (dom?.parentNode) {

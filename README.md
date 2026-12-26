@@ -36,21 +36,29 @@ node tests/capture.mjs
 - **`G`** 或左上角按钮：无缝前往 **圣光大教堂**
 
 ### 第二阶段：圣光大教堂
-- **`WASD` / 方向键**：自由探索前广场、正门石阶、门厅、32m 高中殿、侧廊、圣所与长椅区（`Shift` 轻快行走）
+- **`WASD` / 方向键**：自由探索前广场、正门石阶、门厅、32m 高中殿、侧廊、圣所与长椅区（`Shift` 轻快行走，`Space` 跳跃）
 - **`E`**：情景交互 —— 靠近 **守灯人·瑟琳** 交谈 / 靠近未点亮祈愿蜡烛点烛 / 靠近空闲长椅静坐或起身
 - **`M`**：开关空间管风琴、圣咏与环境声
-- **`G`** 或左上角按钮：随时返回 **58层公寓**
+- **`G` / `H`** 或左上角按钮：前往 **潮汐街区** / 返回 **58层公寓**
+
+### 第三阶段：潮汐街区（Tide District）
+- **核心路线**：58F 公寓 → 乘坐电梯下行至 1F **星烬寓所大堂** → 步入 **潮汐主街** → 自由探索 **潮汐深夜面摊 / 微光咖啡馆 / 余烬维修工坊 / 星潮 24H 便利店 / 汐影霓虹小巷 / 听雨窄巷 / 雨息庭院 / 高架玻璃观景步道 / 下沉星盘广场** → 北门前往 **圣光大教堂** → 随时乘电梯返回公寓
+- **`WASD` / 方向键**：自由探索（`Shift` 轻快移动，`Space` 跳跃）
+- **`E`**：情景交互 —— 与 **林伯（深夜面摊）**、**林诺（微光咖啡馆）**、**陆凯（余烬工坊）** 交谈并可简易购买拉面/咖啡/润滑油 / 坐在面摊凳、咖啡馆窗座、公交亭或休憩长椅 / 乘坐公寓或高架步道电梯 / 步入圣光大教堂
+- **`M`**：开关街区空间雨声、咖啡馆音乐与环境音
+- **左上角按钮**：快速切换 **58F 公寓 / 潮汐街区 / 圣光大教堂**，以及 **高 / 中 / 低** 画质档位
 
 ## 验收脚本
 ```powershell
 npm run build
 node tests/capture.mjs           # 第一阶段公寓 WebGPU 截图
 node tests/capture_cathedral.mjs # 第二阶段大教堂 WebGPU 截图 + 交互与回归检查
+node tests/capture_district.mjs  # 第三阶段潮汐街区 13 视角 WebGPU 截图 + 交互/跳跃/10 次场景切换测试
 ```
 
 ## 文档与资产
 - 第一阶段美术方向：[docs/ART_DIRECTION.md](docs/ART_DIRECTION.md)
 - 第二阶段美术方向：[docs/CATHEDRAL_ART_DIRECTION.md](docs/CATHEDRAL_ART_DIRECTION.md)
 - 资产来源与许可证：[docs/ASSET_LICENSES.md](docs/ASSET_LICENSES.md)
-- Blender 源文件：`blender/ember_city_apartment.blend`、`blender/ember_city_furniture.blend`、`blender/ember_city_cathedral_v2.blend`
+- Blender 源文件：`blender/ember_city_apartment.blend`、`blender/ember_city_furniture.blend`、`blender/ember_city_cathedral_v2.blend`、`blender/ember_city_tide_district.blend`
 - 多视角 WebGPU 截图：`tests/screenshots/`

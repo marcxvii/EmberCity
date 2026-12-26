@@ -82,3 +82,27 @@
 ### 5.5 程序化教堂艺术资源（项目原创）
 - **彩窗与地毯纹理**：`src/cathedral/cathedralTextures.ts`（铅条彩绘尖窗、12 瓣径向玫瑰花窗、地面彩窗投影贴花、蓝金几何编织中轴地毯、微尘粒子纹理）。
 - **TSL 着色器**：`src/cathedral/cathedralShaders.ts`（暮光钴蓝穹顶与圆形微星、菲涅尔柔边体积光束、彩窗呼吸发光、雨后微湿花岗岩广场、浅水镜面水池、多相位烛火）。
+
+---
+
+## 6. 第三阶段《潮汐街区》新增资产与许可证
+
+### 6.1 原创 Blender 建筑、街区与室内资产
+| 文件 | 源文件 / 脚本 | 说明 |
+| --- | --- | --- |
+| `public/models/district_ground.glb` | `blender/ember_city_tide_district.blend` / `blender/scripts/build_district_full.py` | 潮汐主街沥青路面、抬高人行道、汐影霓虹小巷、听雨窄巷、雨息休憩广场、下沉式星盘广场及双侧阶梯、高架曲面玻璃观景步道与轻轨高架桥 |
+| `public/models/district_buildings.glb` | `blender/scripts/build_district_full.py` | 18 栋差异化多风格立体建筑（退台、转角壁柱、内凹窗台与窗棂、外挑阳台、空调外机、排水管、雨棚与屋顶水箱/设备间）及星烬寓所主楼 |
+| `public/models/district_interiors.glb` | `blender/scripts/build_district_full.py` | 可自由进入的完整室内空间：微光咖啡馆、余烬维修工坊、星潮 24H 便利店与星烬寓所 1F 电梯大堂 |
+| `public/models/district_props.glb` | `blender/scripts/build_district_full.py` | 潮汐深夜面摊、公交候车亭、自动贩卖机、镂空辐条自行车、灯笼串与悬垂线缆、动能黄铜雕塑、路灯与防撞柱 |
+| `public/models/district_skyline.glb` | `blender/scripts/build_district_full.py` | 38 栋退台式远景城市天际线建筑群（搭配 TSL 程序化世界空间窗格着色器） |
+
+### 6.2 Poly Haven CC0 城市 PBR 贴图与道具（CC0 1.0 Public Domain）
+完整下载清单见 `docs/polyhaven_district_manifest.json`：
+- **PBR 贴图（1K）**：`asphalt_01`、`asphalt_02`、`red_brick_03`、`brick_wall_001`、`concrete_wall_004`、`corrugated_iron_02`、`grey_plaster`、`painted_plaster_wall`、`painted_metal_shutter`
+- **3D 城市道具**：`wooden_crate_01`、`wooden_crate_02`、`metal_trash_can`、`cardboard_box_01`、`covered_car`、`utility_box_01`、`shrub_02`（以及复用第一/二阶段已收录的 CC0 绿植、灯具、书套、茶具与白桦树资产）
+
+### 6.3 程序化潮汐街区艺术与着色器（项目原创）
+- **纹理资产**：`src/district/districtTextures.ts`（霓虹/街铺铭牌、未来数字广告牌、下沉广场天文星盘钟面、深夜面摊暖帘布幅、维修工坊诊断终端屏幕、1F 电梯楼层屏、自动贩卖机商品灯箱、小巷海报与柔和蒸汽粒子）。
+- **TSL 着色器**：`src/district/districtShaders.ts`（雨夜天穹、多尺度有机湿润沥青与局部积水 shader、湿润花岗岩与石板地砖、具有室内层次深度的程序化商铺橱窗着色器、动态广告扫描线）。
+- **交通与 NPC**：`src/district/DistrictTraffic.ts`（主街双向复古科幻轿车/厢式车与高架轻轨电车）；`src/district/DistrictNPCs.ts`（复用 Quaternius CC0 骨骼人物与 UAL 动画库，24 位差异化市民含 3 位可交互具名角色与雨伞行人）。
+- **空间音频**：`src/district/DistrictAudio.ts`（区域动态低通雨声、远景交通低频、HRTF 定位面摊煮汤声、咖啡馆温暖爵士钢琴、高架步道风声，以及复用 Wikimedia CC0/PD 钟声与夜风录音）。
