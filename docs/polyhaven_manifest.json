@@ -1,0 +1,240 @@
+[
+  {
+    "id": "rooftop_night",
+    "type": "hdri",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/rooftop_night",
+    "resolution": "2k",
+    "local": "textures/hdri/rooftop_night_2k.hdr"
+  },
+  {
+    "id": "american_walnut_veneer",
+    "type": "texture",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/american_walnut_veneer",
+    "resolution": "1k",
+    "files": {
+      "Diffuse": "textures/american_walnut_veneer/diffuse.jpg",
+      "Rough": "textures/american_walnut_veneer/rough.jpg",
+      "nor_gl": "textures/american_walnut_veneer/nor_gl.jpg"
+    }
+  },
+  {
+    "id": "wood_floor",
+    "type": "texture",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/wood_floor",
+    "resolution": "1k",
+    "files": {
+      "Diffuse": "textures/wood_floor/diffuse.jpg",
+      "Rough": "textures/wood_floor/rough.jpg",
+      "nor_gl": "textures/wood_floor/nor_gl.jpg"
+    }
+  },
+  {
+    "id": "beige_wall_001",
+    "type": "texture",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/beige_wall_001",
+    "resolution": "1k",
+    "files": {
+      "Diffuse": "textures/beige_wall_001/diffuse.jpg",
+      "Rough": "textures/beige_wall_001/rough.jpg",
+      "nor_gl": "textures/beige_wall_001/nor_gl.jpg"
+    }
+  },
+  {
+    "id": "fabric_pattern_05",
+    "type": "texture",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/fabric_pattern_05",
+    "resolution": "1k",
+    "files": {
+      "Rough": "textures/fabric_pattern_05/rough.jpg",
+      "nor_gl": "textures/fabric_pattern_05/nor_gl.jpg"
+    }
+  },
+  {
+    "id": "fabric_pattern_07",
+    "type": "texture",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/fabric_pattern_07",
+    "resolution": "1k",
+    "files": {
+      "Rough": "textures/fabric_pattern_07/rough.jpg",
+      "nor_gl": "textures/fabric_pattern_07/nor_gl.jpg"
+    }
+  },
+  {
+    "id": "terrazzo_tiles",
+    "type": "texture",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/terrazzo_tiles",
+    "resolution": "1k",
+    "files": {
+      "Diffuse": "textures/terrazzo_tiles/diffuse.jpg",
+      "Rough": "textures/terrazzo_tiles/rough.jpg",
+      "nor_gl": "textures/terrazzo_tiles/nor_gl.jpg"
+    }
+  },
+  {
+    "id": "mid_century_lounge_chair",
+    "type": "model",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/mid_century_lounge_chair",
+    "resolution": "1k",
+    "local": "models/polyhaven/mid_century_lounge_chair/mid_century_lounge_chair_1k.gltf"
+  },
+  {
+    "id": "coffee_table_round_01",
+    "type": "model",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/coffee_table_round_01",
+    "resolution": "1k",
+    "local": "models/polyhaven/coffee_table_round_01/coffee_table_round_01_1k.gltf"
+  },
+  {
+    "id": "potted_plant_01",
+    "type": "model",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/potted_plant_01",
+    "resolution": "1k",
+    "local": "models/polyhaven/potted_plant_01/potted_plant_01_1k.gltf"
+  },
+  {
+    "id": "potted_plant_02",
+    "type": "model",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/potted_plant_02",
+    "resolution": "1k",
+    "local": "models/polyhaven/potted_plant_02/potted_plant_02_1k.gltf"
+  },
+  {
+    "id": "potted_plant_04",
+    "type": "model",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/potted_plant_04",
+    "resolution": "1k",
+    "local": "models/polyhaven/potted_plant_04/potted_plant_04_1k.gltf"
+  },
+  {
+    "id": "fern_02",
+    "type": "model",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/fern_02",
+    "resolution": "1k",
+    "local": "models/polyhaven/fern_02/fern_02_1k.gltf"
+  },
+  {
+    "id": "ceramic_vase_01",
+    "type": "model",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/ceramic_vase_01",
+    "resolution": "1k",
+    "local": "models/polyhaven/ceramic_vase_01/ceramic_vase_01_1k.gltf"
+  },
+  {
+    "id": "ceramic_vase_02",
+    "type": "model",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/ceramic_vase_02",
+    "resolution": "1k",
+    "local": "models/polyhaven/ceramic_vase_02/ceramic_vase_02_1k.gltf"
+  },
+  {
+    "id": "ceramic_vase_03",
+    "type": "model",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/ceramic_vase_03",
+    "resolution": "1k",
+    "local": "models/polyhaven/ceramic_vase_03/ceramic_vase_03_1k.gltf"
+  },
+  {
+    "id": "brass_vase_02",
+    "type": "model",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/brass_vase_02",
+    "resolution": "1k",
+    "local": "models/polyhaven/brass_vase_02/brass_vase_02_1k.gltf"
+  },
+  {
+    "id": "book_encyclopedia_set_01",
+    "type": "model",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/book_encyclopedia_set_01",
+    "resolution": "1k",
+    "local": "models/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf"
+  },
+  {
+    "id": "tea_set_01",
+    "type": "model",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/tea_set_01",
+    "resolution": "1k",
+    "local": "models/polyhaven/tea_set_01/tea_set_01_1k.gltf"
+  },
+  {
+    "id": "alarm_clock_01",
+    "type": "model",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/alarm_clock_01",
+    "resolution": "1k",
+    "local": "models/polyhaven/alarm_clock_01/alarm_clock_01_1k.gltf"
+  },
+  {
+    "id": "desk_lamp_arm_01",
+    "type": "model",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/desk_lamp_arm_01",
+    "resolution": "1k",
+    "local": "models/polyhaven/desk_lamp_arm_01/desk_lamp_arm_01_1k.gltf"
+  },
+  {
+    "id": "modern_ceiling_lamp_01",
+    "type": "model",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/modern_ceiling_lamp_01",
+    "resolution": "1k",
+    "local": "models/polyhaven/modern_ceiling_lamp_01/modern_ceiling_lamp_01_1k.gltf"
+  },
+  {
+    "id": "hanging_picture_frame_02",
+    "type": "model",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/hanging_picture_frame_02",
+    "resolution": "1k",
+    "local": "models/polyhaven/hanging_picture_frame_02/hanging_picture_frame_02_1k.gltf"
+  },
+  {
+    "id": "brass_candleholders",
+    "type": "model",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/brass_candleholders",
+    "resolution": "1k",
+    "local": "models/polyhaven/brass_candleholders/brass_candleholders_1k.gltf"
+  },
+  {
+    "id": "vintage_electric_kettle",
+    "type": "model",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/vintage_electric_kettle",
+    "resolution": "1k",
+    "local": "models/polyhaven/vintage_electric_kettle/vintage_electric_kettle_1k.gltf"
+  },
+  {
+    "id": "throw_pillows_01",
+    "type": "model",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/throw_pillows_01",
+    "resolution": "1k",
+    "local": "models/polyhaven/throw_pillows_01/throw_pillows_01_1k.gltf"
+  },
+  {
+    "id": "Camera_01",
+    "type": "model",
+    "license": "CC0 1.0 (Poly Haven)",
+    "source": "https://polyhaven.com/a/Camera_01",
+    "resolution": "1k",
+    "local": "models/polyhaven/Camera_01/Camera_01_1k.gltf"
+  }
+]
