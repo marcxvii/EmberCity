@@ -241,6 +241,12 @@ export class DistrictTraffic {
     return { group: wrapper, wheels };
   }
 
+  getRadarCars(): Array<{ x: number; z: number; dir: number }> {
+    return this.cars
+      .filter((c) => c.group.visible)
+      .map((c) => ({ x: c.group.position.x, z: c.group.position.z, dir: c.dir }));
+  }
+
   update(dt: number): void {
     for (const c of this.cars) {
       c.progress = (c.progress + dt * c.speed) % 1.0;

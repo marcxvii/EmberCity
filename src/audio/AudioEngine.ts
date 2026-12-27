@@ -18,6 +18,8 @@ export class AudioEngine {
 
   private initialized = false;
   private musicEnabled = true;
+  private masterVolume = 0.85;
+  private musicVolume = 0.72;
   private musicTimer: number | null = null;
   private chordIndex = 0;
 
@@ -273,12 +275,69 @@ export class AudioEngine {
     osc.stop(now + 0.11);
   }
 
+  setVolumes(master: number, music: number): void {
+    this.masterVolume = Math.max(0, Math.min(1, master));
+    this.musicVolume = Math.max(0, Math.min(1, music));
+    if (!this.initialized || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.masterGain?.gain.setTargetAtTime(0.72 * this.masterVolume, t, 0.1);
+    this.musicGain?.gain.setTargetAtTime(this.musicEnabled ? 0.42 * this.musicVolume : 0.0, t, 0.2);
+  }
+
+  /** Subtle warm vinyl-click / muted tone for apartment opening flicker or dialogue */
+  playGridDip(): void {
+    if (!this.initialized || !this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(112, now);
+    osc.frequency.exponentialRampToValueAtTime(48, now + 0.38);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.09, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
+    osc.connect(g); g.connect(this.masterGain);
+    osc.start(now); osc.stop(now + 0.5);
+  }
+
+  /** Tactile wax-seal peel sound + faint distant 4-note harbor acoustic motif! */
+  playSealPeel(stage: 'tick' | 'reveal'): void {
+    if (!this.initialized || !this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    if (stage === 'tick') {
+      const len = Math.floor(this.ctx.sampleRate * 0.055);
+      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = 1850 + Math.random() * 500; bp.Q.value = 1.4;
+      const g = this.ctx.createGain(); g.gain.value = 0.08;
+      src.connect(bp); bp.connect(g); g.connect(this.masterGain);
+      src.start(now);
+      return;
+    }
+    // Faint eerie 4-note harbor chime echoed from the acoustic seal stamp
+    [293.66, 440.0, 329.63, 293.66].forEach((freq, i) => {
+      const st = now + 0.08 + i * 0.24;
+      const osc = this.ctx!.createOscillator();
+      osc.type = 'sine'; osc.frequency.value = freq;
+      const g = this.ctx!.createGain();
+      g.gain.setValueAtTime(0.0001, st);
+      g.gain.linearRampToValueAtTime(0.06, st + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, st + 0.72);
+      osc.connect(g); g.connect(this.masterGain!);
+      osc.start(st); osc.stop(st + 0.78);
+    });
+  }
+
   setMusicEnabled(enabled: boolean): void {
     this.musicEnabled = enabled;
     if (!this.initialized || !this.ctx) return;
     const t = this.ctx.currentTime;
-    this.musicGain?.gain.setTargetAtTime(enabled ? 0.42 : 0.0, t, 0.45);
-    this.vinylGain?.gain.setTargetAtTime(enabled ? 0.14 : 0.0, t, 0.35);
+    this.musicGain?.gain.setTargetAtTime(enabled ? 0.42 * this.musicVolume : 0.0, t, 0.45);
+    this.vinylGain?.gain.setTargetAtTime(enabled ? 0.14 * this.musicVolume : 0.0, t, 0.35);
   }
 
   isMusicOn(): boolean {

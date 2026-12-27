@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { createSoftGlowTexture } from '../scene/artTextures';
+import { groundObjectToY } from '../scene/geometryUtils';
 import type { CollectibleId, SubstationHUDState } from '../game/types';
 
 interface PatrolAnomaly {
@@ -72,6 +74,7 @@ export class SubstationScene {
   private pulseTimer = 0;
   private activeAudio = false;
   private musicEnabled = true;
+  private masterVolume = 0.85;
 
   public async init(): Promise<void> {
     if (this.ready) return;
@@ -79,11 +82,55 @@ export class SubstationScene {
     this.scene.background = new THREE.Color(0x0a1322);
     this.scene.fog = new THREE.FogExp2(0x101c30, 0.022);
 
-    const concreteMat = new THREE.MeshStandardNodeMaterial({ color: 0x3f5068, roughness: 0.84, metalness: 0.12 });
-    const darkSteel = new THREE.MeshStandardNodeMaterial({ color: 0x263244, roughness: 0.52, metalness: 0.58 });
-    const wetFloor = new THREE.MeshStandardNodeMaterial({ color: 0x1e2c40, roughness: 0.22, metalness: 0.32 });
-    const rustMat = new THREE.MeshStandardNodeMaterial({ color: 0x5c4238, roughness: 0.78, metalness: 0.32 });
+    const texLoader = new THREE.TextureLoader();
+    const loadRep = (url: string, rx: number, ry: number, srgb = true) => {
+      const t = texLoader.load(url);
+      t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(rx, ry);
+      t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      return t;
+    };
+    const concD = loadRep('/textures/district/concrete_wall_004/diffuse.jpg', 3, 2, true);
+    const concR = loadRep('/textures/district/concrete_wall_004/rough.jpg', 3, 2, false);
+    const concN = loadRep('/textures/district/concrete_wall_004/nor_gl.jpg', 3, 2, false);
+    const flrD = loadRep('/textures/district/asphalt_02/diffuse.jpg', 4, 7, true);
+    const flrN = loadRep('/textures/district/asphalt_02/nor_gl.jpg', 4, 7, false);
+    const corrD = loadRep('/textures/district/corrugated_iron_02/diffuse.jpg', 2, 2, true);
+    const corrN = loadRep('/textures/district/corrugated_iron_02/nor_gl.jpg', 2, 2, false);
+
+    const concreteMat = new THREE.MeshStandardNodeMaterial({ map: concD, color: 0x5c6d84, roughnessMap: concR, roughness: 0.86, normalMap: concN, normalScale: new THREE.Vector2(0.55, 0.55), metalness: 0.08 });
+    const darkSteel = new THREE.MeshStandardNodeMaterial({ map: corrD, color: 0x354356, roughness: 0.54, normalMap: corrN, normalScale: new THREE.Vector2(0.45, 0.45), metalness: 0.58 });
+    const wetFloor = new THREE.MeshStandardNodeMaterial({ map: flrD, color: 0x263448, roughness: 0.28, normalMap: flrN, normalScale: new THREE.Vector2(0.42, 0.42), metalness: 0.26 });
+    const rustMat = new THREE.MeshStandardNodeMaterial({ map: corrD, color: 0x6e4e40, roughness: 0.80, normalMap: corrN, metalness: 0.30 });
     const brass = new THREE.MeshStandardNodeMaterial({ color: 0xd0a058, roughness: 0.28, metalness: 0.86 });
+
+    // Dress substation with real on-disk Poly Haven & Quaternius industrial props!
+    const gltfLoader = new GLTFLoader();
+    const subProps: Array<{ url: string; pos: [number, number, number]; h: number; rotY?: number }> = [
+      { url: '/models/polyhaven/utility_box_01/utility_box_01_1k.gltf', pos: [-9.8, 0.0, -4.5], h: 1.65, rotY: Math.PI * 0.5 },
+      { url: '/models/polyhaven/utility_box_01/utility_box_01_1k.gltf', pos: [9.8, 0.0, -6.5], h: 1.65, rotY: -Math.PI * 0.5 },
+      { url: '/models/quaternius/cyberpunk_pack/Tank.glb', pos: [-9.6, 0.0, -24.5], h: 2.2, rotY: 0.4 },
+      { url: '/models/quaternius/cyberpunk_pack/Tank.glb', pos: [9.6, 0.0, -18.0], h: 2.2, rotY: -0.6 },
+      { url: '/models/polyhaven/tool_cart/tool_cart_1k.gltf', pos: [-8.8, 0.0, -15.4], h: 0.98, rotY: 0.8 },
+      { url: '/models/quaternius/cyberpunk_pack/Computer.glb', pos: [-8.95, 1.24, -18.5], h: 0.62, rotY: Math.PI * 0.5 },
+      { url: '/models/polyhaven/caged_hanging_light/caged_hanging_light_1k.gltf', pos: [0.0, 5.4, -2.0], h: 0.72 },
+      { url: '/models/polyhaven/caged_hanging_light/caged_hanging_light_1k.gltf', pos: [0.0, 5.4, -14.0], h: 0.72 },
+      { url: '/models/polyhaven/caged_hanging_light/caged_hanging_light_1k.gltf', pos: [0.0, 5.4, -26.0], h: 0.72 },
+    ];
+    await Promise.all(subProps.map(async (p) => {
+      try {
+        const g = await gltfLoader.loadAsync(p.url);
+        const inst = g.scene.clone(true);
+        inst.updateMatrixWorld(true);
+        const b = new THREE.Box3().setFromObject(inst);
+        const sz = new THREE.Vector3(); b.getSize(sz);
+        if (sz.y > 0.05) inst.scale.setScalar(p.h / sz.y);
+        inst.rotation.y = p.rotY ?? 0;
+        inst.position.set(...p.pos);
+        groundObjectToY(inst, p.pos[1]);
+        this.scene.add(inst);
+      } catch {}
+    }));
 
     // Enclosure: X: -11.5..+11.5, Z: +8.5..-34.5, H: 6.4m
     const floor = new THREE.Mesh(new THREE.BoxGeometry(24, 0.4, 44), wetFloor);
@@ -375,17 +422,24 @@ export class SubstationScene {
     aOsc.start();
   }
 
+  public setVolumes(master: number, _music: number): void {
+    this.masterVolume = Math.max(0, Math.min(1, master));
+    if (this.masterGain && this.audioCtx) {
+      this.masterGain.gain.setTargetAtTime(this.activeAudio && this.musicEnabled ? 0.72 * this.masterVolume : 0, this.audioCtx.currentTime, 0.2);
+    }
+  }
+
   public setActiveAudio(active: boolean): void {
     this.activeAudio = active;
     if (this.masterGain && this.audioCtx) {
-      this.masterGain.gain.setTargetAtTime(active && this.musicEnabled ? 0.72 : 0, this.audioCtx.currentTime, 0.5);
+      this.masterGain.gain.setTargetAtTime(active && this.musicEnabled ? 0.72 * this.masterVolume : 0, this.audioCtx.currentTime, 0.5);
     }
   }
 
   public setAudioEnabled(on: boolean): void {
     this.musicEnabled = on;
     if (this.masterGain && this.audioCtx) {
-      this.masterGain.gain.setTargetAtTime(this.activeAudio && on ? 0.72 : 0, this.audioCtx.currentTime, 0.35);
+      this.masterGain.gain.setTargetAtTime(this.activeAudio && on ? 0.72 * this.masterVolume : 0, this.audioCtx.currentTime, 0.35);
     }
   }
 
@@ -585,6 +639,17 @@ export class SubstationScene {
       },
       resetPlayerTo,
     };
+  }
+
+  public getRadarDrones(): Array<{ x: number; z: number; yaw: number; range: number; halfAngle: number; alert: boolean }> {
+    return this.anomalies.map((a) => ({
+      x: a.group.position.x,
+      z: a.group.position.z,
+      yaw: a.yaw,
+      range: a.sweepRange,
+      halfAngle: a.sweepHalfAngle,
+      alert: this.alertLevel > 0.12,
+    }));
   }
 
   public dispose(): void {

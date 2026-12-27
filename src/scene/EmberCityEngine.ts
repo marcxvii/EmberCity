@@ -45,10 +45,13 @@ import { applyQuestEvent } from '../game/questEvents';
 import { buildDialogueForNPC } from '../game/dialogueLogic';
 import { ApartmentUpgrades } from '../game/ApartmentUpgrades';
 import { CarriedItemView } from '../game/CarriedItemView';
-import { AMBIENT_BARKS } from '../game/storyData';
+import { AMBIENT_BARKS, NPC_DISPLAY_NAMES } from '../game/storyData';
+import { computeDistrictRoute, SCENE_MAPS } from '../data/mapData';
+import type { RadarSnapshot, RadarNPC } from '../components/Minimap';
 import type {
   ActiveScene,
   CollectibleId,
+  CustomWaypoint,
   DialogueChoice,
   DialogueLine,
   GameSettings,
@@ -61,6 +64,38 @@ import type {
   SubstationHUDState,
   UpgradeId,
 } from '../game/types';
+
+export interface NPCWorldMarker {
+  id: NPCId;
+  label: string;
+  roleShort: string;
+  x: number;
+  y: number;
+  dist: number;
+  hasQuest: boolean;
+  color: string;
+  trust: number;
+}
+
+export interface ExtendedHUDWaypoint extends HUDWaypoint {
+  angleDeg?: number;
+}
+
+export interface WorldBadgeMarker {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  dist: number;
+  color: string;
+}
+
+export interface BreakerModalState {
+  event: 'ramen_breaker_fixed' | 'street_lamps_restored';
+  title: string;
+  subtitle: string;
+  locksRequired: number;
+}
 
 export type { ActiveScene, QualityPreset };
 
@@ -75,6 +110,7 @@ export interface HUDState {
   loadingScene: ActiveScene | null;
   loadingLabel: string;
   loadingPct: number;
+  loadingElapsedSec: number;
   transitionBanner: string | null;
   toast: string | null;
   credits: number;
@@ -96,11 +132,17 @@ export interface HUDState {
   dialogueTrust?: number;
   save: SaveDataV1;
   terminalOpen: boolean;
+  terminalInitialTab: 'quests' | 'messages';
+  sealInspectOpen: boolean;
+  breakerModal: BreakerModalState | null;
+  mapOpen: boolean;
   pauseOpen: boolean;
   blackBoxOpen: boolean;
   collectedCard: CollectibleId | null;
   endingOpen: boolean;
-  waypoint: HUDWaypoint | null;
+  waypoint: ExtendedHUDWaypoint | null;
+  npcMarkers: NPCWorldMarker[];
+  worldBadges: WorldBadgeMarker[];
   restoration: RestorationPromptState | null;
   introActive: boolean;
   hasSave: boolean;
@@ -141,6 +183,9 @@ export class EmberCityEngine {
   private loadingScene: ActiveScene | null = null;
   private loadingLabel = '';
   private loadingPct = 0;
+  private loadingStartMs = 0;
+  private loadingTimer: number | null = null;
+  private lastLoadMetrics: { scene: ActiveScene; totalMs: number; loadMs: number; compileMs: number; warmupRenderMs: number } | null = null;
   private transitionBanner: string | null = null;
   private toast: string | null = null;
   private toastTimer: number | null = null;
@@ -151,6 +196,12 @@ export class EmberCityEngine {
   private aptUpgrades = new ApartmentUpgrades();
   private carriedView = new CarriedItemView();
   private terminalOpen = false;
+  private terminalInitialTab: 'quests' | 'messages' = 'messages';
+  private sealInspectOpen = false;
+  private breakerModal: BreakerModalState | null = null;
+  private aptSealGroup: THREE.Group | null = null;
+  private aptSealGlowMat: THREE.MeshBasicNodeMaterial | null = null;
+  private mapOpen = false;
   private pauseOpen = false;
   private blackBoxOpen = false;
   private collectedCard: CollectibleId | null = null;
@@ -160,13 +211,26 @@ export class EmberCityEngine {
   private activeDialogueNpc: NPCId | null = null;
   private barkIdx = 0;
   private introTimer = -1;
+  private introGridDipped = false;
   private climaxCutsceneTimer = -1;
+  private skywalkGazeTimer = -1;
+  private endingTimer: number | null = null;
   private restoration: { event: string; label: string; t: number; dur: number } | null = null;
   private subPlayerPos = new THREE.Vector3(0, 1.68, 5.2);
   private subHUD: SubstationHUDState | null = null;
   private subPrompt: string | null = null;
   private saveSyncTimer = 0;
+  private hasEnteredGame = false;
   private tmpProj = new THREE.Vector3();
+  private tmpOffset = new THREE.Vector3();
+  private tmpFwd = new THREE.Vector3();
+  private tmpV0 = new THREE.Vector3();
+  private tmpV1 = new THREE.Vector3();
+  private tmpL0 = new THREE.Vector3();
+  private tmpL1 = new THREE.Vector3();
+  private tmpLook = new THREE.Vector3();
+  private shadowFrameCounter = 0;
+  private aptMoonLight: THREE.DirectionalLight | null = null;
 
   private cathPlayerPos = new THREE.Vector3(0, 1.72, 56.0);
   private cathSavedPos = new THREE.Vector3(0, 1.72, 56.0);
@@ -199,9 +263,13 @@ export class EmberCityEngine {
   private rainLevel = 1.0;
   private pointerLocked = false;
   private isDragging = false;
+  private dragStartX = 0;
+  private dragStartY = 0;
+  private dragMoved = false;
   private lastDragX = 0;
   private lastDragY = 0;
   private lockWarmupEvents = 0;
+  private lockWarmupUntil = 0;
   private manualCameraOverride = false;
 
   // Player orientation & movement
@@ -238,8 +306,7 @@ export class EmberCityEngine {
       antialias: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.setSize(this.container.clientWidth || window.innerWidth, this.container.clientHeight || window.innerHeight);
+    this.applyRendererScale('high');
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.AgXToneMapping;
@@ -337,8 +404,10 @@ export class EmberCityEngine {
     await this.physics.init(...ROOM.spawnPos);
 
     // Setup modern Three.js r188 RenderPipeline (GTAO + restrained Bloom + subtle vignette/grade)
-    this.cb.onLoadProgress?.('编译 TSL 后处理渲染管线…', 92);
+    this.cb.onLoadProgress?.('编译 TSL 后处理与预热 GPU 管线…', 92);
     this.setupPostProcessing();
+    if (this.aptMoonLight) this.aptMoonLight.shadow.needsUpdate = true;
+    await this.warmUpScenePipeline(this.scene, this.pipeline);
 
     // Wire events & automated inspection hook
     this.bindEvents();
@@ -370,69 +439,50 @@ export class EmberCityEngine {
     moonDir.shadow.camera.bottom = -10;
     moonDir.shadow.bias = -0.0005;
     moonDir.shadow.radius = 3.5;
+    moonDir.shadow.autoUpdate = false;
+    moonDir.shadow.needsUpdate = true;
+    this.aptMoonLight = moonDir;
     this.scene.add(moonDir);
 
-    // 3. Soft warm living-room hero pendant pool (toggled by L!)
-    const livingKey = new THREE.PointLight(PALETTE.warmPendant, 16.5, 13.0, 1.85);
+    // 3. Soft warm living-room hero pendant pool (toggled by L; NO 6-face cube shadow map!)
+    const livingKey = new THREE.PointLight(PALETTE.warmPendant, 18.0, 14.5, 1.82);
     livingKey.position.set(0.20, 2.15, -1.05);
-    livingKey.castShadow = true;
-    livingKey.shadow.mapSize.set(1024, 1024);
-    livingKey.shadow.bias = -0.001;
-    livingKey.shadow.radius = 4;
+    livingKey.castShadow = false;
     this.scene.add(livingKey);
     this.mainLights.push(livingKey);
 
     // Main warm room fill (ceiling cove glow — toggled by L!)
-    const roomFill = new THREE.PointLight(PALETTE.warmCove, 9.2, 14.0, 1.85);
+    const roomFill = new THREE.PointLight(PALETTE.warmCove, 9.8, 15.0, 1.82);
     roomFill.position.set(0.0, 2.95, 1.35);
     this.scene.add(roomFill);
     this.mainLights.push(roomFill);
 
     // Kitchen warm linear pendant light (toggled by L!)
-    const kitchenLight = new THREE.PointLight(PALETTE.warmPendant, 12.0, 10.0, 1.85);
-    kitchenLight.position.set(3.55, 1.98, 1.35);
+    const kitchenLight = new THREE.PointLight(PALETTE.warmPendant, 13.5, 11.5, 1.82);
+    kitchenLight.position.set(3.68, 1.98, 1.48);
     this.scene.add(kitchenLight);
     this.mainLights.push(kitchenLight);
 
-    const kitchenCounterGlow = new THREE.PointLight(PALETTE.warmCove, 3.6, 5.5, 1.9);
-    kitchenCounterGlow.position.set(4.55, 1.54, 2.1);
-    this.scene.add(kitchenCounterGlow);
-    this.mainLights.push(kitchenCounterGlow);
-
     // Bedroom soft ceiling warm pool (toggled by L!)
-    const bedroomMain = new THREE.PointLight(PALETTE.warmCove, 7.2, 8.5, 1.85);
-    bedroomMain.position.set(-4.0, 2.75, 2.1);
+    const bedroomMain = new THREE.PointLight(PALETTE.warmCove, 8.2, 10.0, 1.82);
+    bedroomMain.position.set(-4.2, 2.65, 2.1);
     this.scene.add(bedroomMain);
     this.mainLights.push(bedroomMain);
 
     // Always-ON intimate mood accent lights (survive when L turns main lights off!)
-    const floorLampPt = new THREE.PointLight(PALETTE.warmLamp, 8.4, 8.0, 1.85);
+    const floorLampPt = new THREE.PointLight(PALETTE.warmLamp, 8.8, 8.8, 1.82);
     floorLampPt.position.set(0.78, 1.66, -0.25);
     this.scene.add(floorLampPt);
 
-    const deskLampPt = new THREE.PointLight(PALETTE.warmLamp, 4.4, 4.8, 1.9);
-    deskLampPt.position.set(-4.92, 1.22, -2.02);
+    const deskLampPt = new THREE.PointLight(PALETTE.warmLamp, 5.2, 5.8, 1.86);
+    deskLampPt.position.set(-4.92, 1.22, -1.96);
     this.scene.add(deskLampPt);
 
-    const monGlow = new THREE.PointLight(0x5f92d4, 1.15, 2.8, 2.0);
-    monGlow.position.set(-4.72, 1.05, -1.50);
-    this.scene.add(monGlow);
-
-    const bedOrbN = new THREE.PointLight(PALETTE.warmLamp, 2.6, 4.2, 1.95);
-    bedOrbN.position.set(-5.18, 0.90, 0.96);
-    const bedOrbS = new THREE.PointLight(PALETTE.warmLamp, 2.6, 4.2, 1.95);
-    bedOrbS.position.set(-5.18, 0.90, 3.44);
-    this.scene.add(bedOrbN, bedOrbS);
-
-    const audioGlow = new THREE.PointLight(0xff9f48, 3.8, 4.8, 1.9);
+    const audioGlow = new THREE.PointLight(0xff9f48, 4.2, 6.2, 1.86);
     audioGlow.position.set(5.12, 1.18, -0.82);
     this.scene.add(audioGlow);
 
-    const entryGlow = new THREE.PointLight(PALETTE.warmLamp, 2.8, 5.2, 1.95);
-    entryGlow.position.set(0.75, 2.1, 3.35);
-    this.scene.add(entryGlow);
-
-    this.candleLight = new THREE.PointLight(PALETTE.warmCandle, 1.55, 3.0, 2.0);
+    this.candleLight = new THREE.PointLight(PALETTE.warmCandle, 1.85, 3.6, 1.9);
     this.candleLight.position.set(-0.08, 0.62, -1.16);
     this.scene.add(this.candleLight);
   }
@@ -818,6 +868,33 @@ export class EmberCityEngine {
     );
     wax.position.set(-0.08, 0.492, -1.16);
     this.scene.add(wax);
+
+    // 5. Physical 03:14 torn tamper-seal evidence slip right on the apartment study desk!
+    const sealGrp = new THREE.Group();
+    sealGrp.position.set(-4.62, 0.778, -1.12);
+    const paper = new THREE.Mesh(
+      new THREE.BoxGeometry(0.16, 0.012, 0.22),
+      new THREE.MeshStandardNodeMaterial({ color: 0xdfd0b4, roughness: 0.85 }),
+    );
+    const waxBand = new THREE.Mesh(
+      new THREE.BoxGeometry(0.165, 0.018, 0.055),
+      new THREE.MeshStandardNodeMaterial({ color: 0x8f3a2e, roughness: 0.62 }),
+    );
+    waxBand.position.set(0, 0.008, 0.015);
+    this.aptSealGlowMat = new THREE.MeshBasicNodeMaterial({
+      color: new THREE.Color(0xffc268).multiplyScalar(1.9),
+      transparent: true,
+      opacity: 0.78,
+    });
+    const sealHalo = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.008, 6, 20), this.aptSealGlowMat);
+    sealHalo.rotation.x = Math.PI * 0.5;
+    sealHalo.position.y = 0.01;
+    const sealPt = new THREE.PointLight(0xffb858, 1.4, 2.8, 1.9);
+    sealPt.position.set(0, 0.22, 0);
+    sealGrp.add(paper, waxBand, sealHalo, sealPt);
+    sealGrp.rotation.y = 0.26;
+    this.aptSealGroup = sealGrp;
+    this.scene.add(sealGrp);
   }
 
   private async loadPolyHavenProps(loader: GLTFLoader): Promise<void> {
@@ -905,11 +982,12 @@ export class EmberCityEngine {
       inst.position.set(spec.pos[0], spec.pos[1], spec.pos[2]);
       groundObjectToY(inst, spec.pos[1]);
 
-      // Subtle artistic unification: soften overly harsh specular/plastic roughness on imported props
+      // Subtle artistic unification: soften harsh specular roughness & skip shadow casting on tiny props!
+      const isTiny = /vase|book_|tea_set|alarm_clock|kettle|Camera_01|fern_02/.test(spec.id);
       inst.traverse((c) => {
         const m = c as THREE.Mesh;
         if (m.isMesh) {
-          m.castShadow = true;
+          m.castShadow = !isTiny;
           m.receiveShadow = true;
           const mats = Array.isArray(m.material) ? m.material : [m.material];
           mats.forEach((mat) => {
@@ -961,15 +1039,50 @@ export class EmberCityEngine {
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('mousemove', this.onMouseMove);
     window.addEventListener('mouseup', this.onMouseUp);
+    window.addEventListener('blur', this.onWindowBlur);
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
     dom.addEventListener('mousedown', this.onCanvasMouseDown);
     dom.addEventListener('click', this.onCanvasClick);
     document.addEventListener('pointerlockchange', this.onPointerLockChange);
     document.addEventListener('pointerlockerror', this.onPointerLockError);
   }
 
+  private isLookBlocked(): boolean {
+    return (
+      this.manualCameraOverride ||
+      this.introTimer >= 0 ||
+      this.terminalOpen ||
+      this.sealInspectOpen ||
+      Boolean(this.breakerModal) ||
+      this.mapOpen ||
+      this.pauseOpen ||
+      this.blackBoxOpen ||
+      Boolean(this.collectedCard) ||
+      this.endingOpen ||
+      this.activeDialogueId !== null
+    );
+  }
+
+  private onWindowBlur = (): void => {
+    this.isDragging = false;
+    this.dragMoved = false;
+    this.keys.clear();
+  };
+
+  private onVisibilityChange = (): void => {
+    if (document.hidden) this.onWindowBlur();
+  };
+
   private onCanvasMouseDown = (e: MouseEvent): void => {
     if (e.button !== 0 && e.button !== 2) return;
+    if (this.isLookBlocked()) {
+      this.isDragging = false;
+      return;
+    }
     this.isDragging = true;
+    this.dragMoved = false;
+    this.dragStartX = e.clientX;
+    this.dragStartY = e.clientY;
     this.lastDragX = e.clientX;
     this.lastDragY = e.clientY;
   };
@@ -979,20 +1092,43 @@ export class EmberCityEngine {
   };
 
   private onCanvasClick = (): void => {
+    if (this.isLookBlocked()) return;
+    // Avoid jumping straight into PointerLock at the tail end of a drag-to-look swipe!
+    if (this.dragMoved) {
+      this.dragMoved = false;
+      return;
+    }
     this.manualCameraOverride = false;
     this.requestLockSafe();
     this.audio.unlock().catch(() => {});
   };
 
   private requestLockSafe(): void {
-    if (document.pointerLockElement === this.renderer.domElement) return;
+    const dom = this.renderer.domElement;
+    if (document.pointerLockElement === dom) return;
     try {
-      const maybePromise = this.renderer.domElement.requestPointerLock() as unknown as Promise<void> | undefined;
-      if (maybePromise && typeof maybePromise.catch === 'function') {
-        maybePromise.catch(() => {});
+      // Request raw unadjusted mouse movement so Windows DPI scaling / Enhance Pointer Precision
+      // cannot cause sudden PointerLock camera jumps or drift!
+      const req = (dom as HTMLElement & {
+        requestPointerLock: (opts?: { unadjustedMovement?: boolean }) => Promise<void> | void;
+      }).requestPointerLock({ unadjustedMovement: true });
+      if (req && typeof req.catch === 'function') {
+        req.catch(() => {
+          try {
+            const fallback = dom.requestPointerLock() as unknown as Promise<void> | undefined;
+            if (fallback && typeof fallback.catch === 'function') fallback.catch(() => {});
+          } catch {
+            // Fallback drag-to-look remains active
+          }
+        });
       }
     } catch {
-      // Fallback drag-to-look remains active
+      try {
+        const fallback = dom.requestPointerLock() as unknown as Promise<void> | undefined;
+        if (fallback && typeof fallback.catch === 'function') fallback.catch(() => {});
+      } catch {
+        // Fallback drag-to-look remains active
+      }
     }
   }
 
@@ -1001,13 +1137,93 @@ export class EmberCityEngine {
     this.emitHUD();
   };
 
+  private applyRendererScale(q: QualityPreset): void {
+    const w = this.container.clientWidth || window.innerWidth;
+    const h = this.container.clientHeight || window.innerHeight;
+    const dpr = window.devicePixelRatio || 1;
+    // Prevent accidental 4K rendering on 1440p laptops with Windows 125–150% DPI scaling!
+    const maxDpr = w >= 1920 ? 1.0 : Math.min(dpr, 1.5);
+    const userScale = THREE.MathUtils.clamp(this.store.state.settings.renderScale || 1.0, 0.65, 1.0);
+    const presetScale = q === 'high' ? 1.0 : q === 'medium' ? 0.85 : 0.72;
+    const pr = Math.min(dpr, maxDpr) * Math.min(userScale, presetScale === 1.0 ? userScale : presetScale);
+    this.renderer.setPixelRatio(Math.max(0.60, pr));
+    this.renderer.setSize(w, h);
+  }
+
+  private applyAudioVolumes(): void {
+    const mv = this.store.state.settings.masterVolume ?? 0.85;
+    const mu = this.store.state.settings.musicVolume ?? 0.72;
+    this.audio.setVolumes(mv, mu);
+    this.district?.audio.setVolumes(mv, mu);
+    this.cathedral?.audio.setVolumes(mv, mu);
+    this.substation?.setVolumes(mv, mu);
+  }
+
+  private nextFrame(): Promise<void> {
+    return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  }
+
+  private async warmUpScenePipeline(
+    targetScene: THREE.Scene,
+    targetPipeline: THREE.RenderPipeline | null,
+    labelPrefix?: string,
+  ): Promise<{ compileMs: number; warmupRenderMs: number }> {
+    if (!targetPipeline) return { compileMs: 0, warmupRenderMs: 0 };
+    const savedCull = new Map<THREE.Object3D, boolean>();
+    targetScene.traverse((obj) => {
+      const m = obj as THREE.Mesh;
+      if (m.isMesh && m.visible) {
+        savedCull.set(m, m.frustumCulled);
+        m.frustumCulled = false;
+      }
+    });
+    let compileMs = 0;
+    let warmupRenderMs = 0;
+    try {
+      if (labelPrefix) {
+        this.loadingLabel = `${labelPrefix} · 编译着色器管线…`;
+        this.loadingPct = 94;
+        this.emitHUD();
+        await this.nextFrame();
+      }
+      const tc0 = performance.now();
+      await this.renderer.compileAsync(targetScene, this.camera);
+      compileMs = Math.round(performance.now() - tc0);
+    } catch {
+      // Fallback: rendering directly below still compiles WGSL pipelines & uploads GPU resources!
+    }
+    try {
+      if (labelPrefix) {
+        this.loadingLabel = `${labelPrefix} · 预热首帧材质与光影…`;
+        this.loadingPct = 97;
+        this.emitHUD();
+        await this.nextFrame();
+      }
+      const tr0 = performance.now();
+      // Single full un-culled pass uploads geometry/textures & warms pipelines in ~half the wait!
+      targetPipeline.render();
+      warmupRenderMs = Math.round(performance.now() - tr0);
+    } catch {
+      // Ignore transient init errors
+    } finally {
+      savedCull.forEach((orig, obj) => { obj.frustumCulled = orig; });
+    }
+    if (labelPrefix) {
+      this.loadingLabel = `${labelPrefix} · 完成，正在进入…`;
+      this.loadingPct = 99;
+      this.emitHUD();
+      await this.nextFrame();
+    }
+    return { compileMs, warmupRenderMs };
+  }
+
   private onResize = (): void => {
     if (this.disposed) return;
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(w, h);
+    this.applyRendererScale(this.quality);
   };
 
   private onKeyDown = (e: KeyboardEvent): void => {
@@ -1015,13 +1231,22 @@ export class EmberCityEngine {
     if (e.code === 'Tab') {
       e.preventDefault();
       if (this.introTimer >= 0) this.skipIntro();
-      if (!this.pauseOpen && !this.activeDialogueId) this.toggleTerminal();
+      if (!this.pauseOpen && !this.activeDialogueId && !this.mapOpen && !this.sealInspectOpen && !this.breakerModal) this.toggleTerminal();
+      return;
+    }
+    if (e.code === 'KeyM' && !this.activeDialogueId && !this.terminalOpen && !this.sealInspectOpen && !this.breakerModal && !this.pauseOpen && !this.blackBoxOpen && !this.collectedCard && !this.endingOpen) {
+      e.preventDefault();
+      if (this.introTimer >= 0) this.skipIntro();
+      this.toggleMap();
       return;
     }
     if (e.code === 'Escape') {
       if (this.introTimer >= 0) { this.skipIntro(); return; }
       if (this.collectedCard) { this.collectedCard = null; this.emitHUD(); return; }
       if (this.blackBoxOpen) { this.blackBoxOpen = false; this.emitHUD(); return; }
+      if (this.breakerModal) { this.breakerModal = null; this.emitHUD(); return; }
+      if (this.sealInspectOpen) { this.sealInspectOpen = false; this.emitHUD(); return; }
+      if (this.mapOpen) { this.toggleMap(false); return; }
       if (this.terminalOpen) { this.terminalOpen = false; this.emitHUD(); return; }
       if (this.activeDialogueId) { this.closeDialogue(); return; }
       if (this.endingOpen) { this.endingOpen = false; this.store.setPhase('freeroam'); this.emitHUD(); return; }
@@ -1031,7 +1256,7 @@ export class EmberCityEngine {
       this.togglePause();
       return;
     }
-    if (this.terminalOpen || this.pauseOpen || this.blackBoxOpen || this.collectedCard || this.endingOpen) return;
+    if (this.terminalOpen || this.sealInspectOpen || this.breakerModal || this.mapOpen || this.pauseOpen || this.blackBoxOpen || this.collectedCard || this.endingOpen) return;
     if (this.introTimer >= 0 && (e.code === 'Space' || e.code === 'Enter')) {
       this.skipIntro();
       return;
@@ -1049,22 +1274,19 @@ export class EmberCityEngine {
       }
       return;
     }
+    if (e.code === 'KeyN') { this.toggleMusic(); return; }
     if (this.activeScene === 'apartment') {
       if (e.code === 'KeyL') this.toggleLights();
-      if (e.code === 'KeyM') this.toggleMusic();
       if (e.code === 'KeyE') this.handleApartmentInteract();
       if (e.code === 'KeyR') this.cycleRain();
       if (e.code === 'KeyG') this.switchScene('district', '电梯下行 · 58F → 1F 潮汐街区');
     } else if (this.activeScene === 'district') {
-      if (e.code === 'KeyM') this.toggleMusic();
       if (e.code === 'KeyE') this.handleDistrictInteract();
       if (e.code === 'KeyG') this.switchScene('cathedral', '前往圣光大教堂');
       if (e.code === 'KeyH') this.switchScene('apartment', '电梯上行 · 1F → 58F 公寓');
     } else if (this.activeScene === 'substation') {
-      if (e.code === 'KeyM') this.toggleMusic();
       if (e.code === 'KeyE') this.handleSubstationInteract();
     } else {
-      if (e.code === 'KeyM') this.toggleMusic();
       if (e.code === 'KeyE') this.handleCathedralInteract();
       if (e.code === 'KeyG') this.switchScene('district', '返回潮汐街区');
       if (e.code === 'KeyH') this.switchScene('apartment', '返回 58F 公寓');
@@ -1076,45 +1298,72 @@ export class EmberCityEngine {
   };
 
   private onMouseMove = (e: MouseEvent): void => {
-    if (this.manualCameraOverride) return;
-
-    if (this.pointerLocked) {
-      if (this.lockWarmupEvents > 0) {
-        this.lockWarmupEvents--;
-        return;
-      }
-      // Guard against Chromium PointerLock first-frame movement spikes slamming pitch to the floor
-      if (Math.abs(e.movementX) > 120 || Math.abs(e.movementY) > 120) return;
-      const sens = 0.0021;
-      this.yaw -= e.movementX * sens;
-      this.pitch = THREE.MathUtils.clamp(this.pitch - e.movementY * sens, -1.22, 1.22);
+    if (this.isLookBlocked()) {
+      this.isDragging = false;
       return;
     }
 
-    // Smooth drag-to-look fallback whenever PointerLock is inactive (e.g. after ESC or blocked lock)
+    if (this.pointerLocked) {
+      if (this.lockWarmupEvents > 0 || performance.now() < this.lockWarmupUntil) {
+        if (this.lockWarmupEvents > 0) this.lockWarmupEvents--;
+        return;
+      }
+      // Reject sudden Chromium PointerLock recenter/boundary warp spikes (commonly 160–800px in 1 event)
+      if (Math.abs(e.movementX) > 150 || Math.abs(e.movementY) > 150) return;
+      const rawX = THREE.MathUtils.clamp(e.movementX, -72, 72);
+      const rawY = THREE.MathUtils.clamp(e.movementY, -72, 72);
+      if (rawX === 0 && rawY === 0) return;
+      this.skywalkGazeTimer = -1;
+      const sens = 0.0020 * (this.store.state.settings.mouseSens || 1.0);
+      this.yaw -= rawX * sens;
+      this.pitch = THREE.MathUtils.clamp(this.pitch - rawY * sens, -1.22, 1.22);
+      return;
+    }
+
+    // Smooth drag-to-look fallback whenever PointerLock is inactive
     if (this.isDragging) {
+      // Prevent stuck dragging when a real mouseup happened outside the viewport / during Alt-Tab
+      if (e.isTrusted && (e.buttons & 3) === 0) {
+        this.isDragging = false;
+        return;
+      }
       const dx = e.clientX - this.lastDragX;
       const dy = e.clientY - this.lastDragY;
       this.lastDragX = e.clientX;
       this.lastDragY = e.clientY;
-      const sens = 0.0032;
-      this.yaw -= dx * sens;
-      this.pitch = THREE.MathUtils.clamp(this.pitch - dy * sens, -1.22, 1.22);
+      if (Math.hypot(e.clientX - this.dragStartX, e.clientY - this.dragStartY) > 6) {
+        this.dragMoved = true;
+      }
+      // Guard against stale clientX/Y jumps on window re-entry or modal close
+      if (Math.abs(dx) > 180 || Math.abs(dy) > 180) return;
+      if (dx === 0 && dy === 0) return;
+      this.skywalkGazeTimer = -1;
+      const sens = 0.0030 * (this.store.state.settings.mouseSens || 1.0);
+      this.yaw -= THREE.MathUtils.clamp(dx, -72, 72) * sens;
+      this.pitch = THREE.MathUtils.clamp(this.pitch - THREE.MathUtils.clamp(dy, -72, 72) * sens, -1.22, 1.22);
     }
   };
 
   private onPointerLockChange = (): void => {
     const locked = document.pointerLockElement === this.renderer.domElement;
+    // Always clear drag state on any PointerLock transition so clientX/Y deltas never leak
+    this.isDragging = false;
+    this.dragMoved = false;
     if (locked && !this.pointerLocked) {
-      this.lockWarmupEvents = 2;
+      this.lockWarmupEvents = 4;
+      this.lockWarmupUntil = performance.now() + 140;
     }
     this.pointerLocked = locked;
     this.emitHUD();
   };
 
   public startNewGame(): void {
+    this.hasEnteredGame = true;
     this.store.startNewGame();
     this.terminalOpen = false;
+    this.sealInspectOpen = false;
+    this.breakerModal = null;
+    this.mapOpen = false;
     this.pauseOpen = false;
     this.blackBoxOpen = false;
     this.collectedCard = null;
@@ -1125,10 +1374,16 @@ export class EmberCityEngine {
     this.seated = false;
     this.cathSeated = false;
     this.distSeated = false;
+    this.isDragging = false;
+    this.dragMoved = false;
+    this.keys.clear();
     this.playerPos.set(...ROOM.spawnPos);
     this.physics.teleport(...ROOM.spawnPos);
-    this.introTimer = 0.001; // Formal 4.0s cinematic opening glide!
-    this.audio.unlock().catch(() => {});
+    this.introTimer = 0.001; // Formal 4.6s cinematic opening glide with subtle grid-dip!
+    this.introGridDipped = false;
+    this.skywalkGazeTimer = -1;
+    this.setLights(true);
+    this.audio.unlock().then(() => this.applyAudioVolumes()).catch(() => {});
     this.cathedral?.audio.setActive(false);
     this.district?.audio.setActive(false);
     this.substation?.setActiveAudio(false);
@@ -1139,12 +1394,14 @@ export class EmberCityEngine {
   }
 
   public async continueGame(): Promise<void> {
+    this.hasEnteredGame = true;
     this.store.loadAuto();
     this.terminalOpen = false;
+    this.mapOpen = false;
     this.pauseOpen = false;
     this.endingOpen = false;
     this.introTimer = -1;
-    this.audio.unlock().catch(() => {});
+    this.audio.unlock().then(() => this.applyAudioVolumes()).catch(() => {});
     const target = this.store.state.activeScene || 'apartment';
     const [sx, sy, sz] = this.store.state.playerPos;
     const savedYaw = this.store.state.playerYaw;
@@ -1179,23 +1436,110 @@ export class EmberCityEngine {
   public skipIntro(): void {
     if (this.introTimer < 0) return;
     this.introTimer = -1;
+    this.isDragging = false;
+    this.dragMoved = false;
+    this.setLights(true);
     this.store.setPhase('playing');
     this.playerPos.set(-2.35, 1.62, 0.25);
     this.physics.teleport(-2.35, 1.62, 0.25);
     this.camera.position.copy(this.playerPos);
     this.lookAtPoint(new THREE.Vector3(-4.85, 1.05, -1.50));
-    this.showToast('书桌上的星火终端有未读委托（走近按 E 或随时按 Tab）', 4200);
+    this.showToast('刚才停了两秒电。书桌上有片破损封签（靠近按 E 查验 · 或 Tab 查看消息）', 5200);
+    this.emitHUD();
+  }
+
+  public openSealInspect(open?: boolean): void {
+    const next = typeof open === 'boolean' ? open : !this.sealInspectOpen;
+    this.sealInspectOpen = next;
+    if (next) {
+      this.terminalOpen = false;
+      this.mapOpen = false;
+      this.pauseOpen = false;
+      if (document.pointerLockElement === this.renderer.domElement) {
+        document.exitPointerLock();
+      }
+      this.audio.unlock().catch(() => {});
+    }
+    this.emitHUD();
+  }
+
+  public playSealAudio(stage: 'tick' | 'reveal'): void {
+    this.audio.unlock().then(() => this.audio.playSealPeel(stage)).catch(() => {});
+  }
+
+  public completeSealInspect(): void {
+    this.fireQuestEvent('seal_inspected');
+  }
+
+  public openBreakerModal(ev: 'ramen_breaker_fixed' | 'street_lamps_restored'): void {
+    if (document.pointerLockElement === this.renderer.domElement) {
+      document.exitPointerLock();
+    }
+    this.district?.audio.playBreakerSpark();
+    this.breakerModal = ev === 'ramen_breaker_fixed'
+      ? {
+          event: ev,
+          title: '潮汐深夜面屋 · 跳闸电箱',
+          subtitle: 'LIN\'S STALL BREAKER · 湿线警示',
+          locksRequired: 2,
+        }
+      : {
+          event: ev,
+          title: '主街西侧 · 路灯配电箱',
+          subtitle: 'MAIN ST JUNCTION · 铜线圈接入',
+          locksRequired: 2,
+        };
+    this.emitHUD();
+  }
+
+  public closeBreakerModal(): void {
+    this.breakerModal = null;
+    this.emitHUD();
+  }
+
+  public playBreakerSpark(): void {
+    this.district?.audio.playBreakerSpark();
+  }
+
+  public completeBreakerModal(): void {
+    if (!this.breakerModal) return;
+    const ev = this.breakerModal.event;
+    this.breakerModal = null;
+    this.fireQuestEvent(ev);
+  }
+
+  public toggleMap(open?: boolean): void {
+    const next = typeof open === 'boolean' ? open : !this.mapOpen;
+    this.mapOpen = next;
+    if (next) {
+      this.terminalOpen = false;
+      this.pauseOpen = false;
+      if (document.pointerLockElement === this.renderer.domElement) {
+        document.exitPointerLock();
+      }
+    }
+    this.emitHUD();
+  }
+
+  public setCustomWaypoint(pin: CustomWaypoint | null): void {
+    this.store.setCustomWaypoint(pin);
+    if (pin) this.showToast(`已标记导航点：${pin.label}`, 2200);
     this.emitHUD();
   }
 
   public toggleTerminal(open?: boolean): void {
     const next = typeof open === 'boolean' ? open : !this.terminalOpen;
     this.terminalOpen = next;
-    if (next && document.pointerLockElement === this.renderer.domElement) {
-      document.exitPointerLock();
-    }
-    if (next && this.store.state.activeQuestId === 'q1_first_light' && !this.store.state.flags.terminalChecked) {
-      this.fireQuestEvent('check_terminal');
+    if (next) {
+      this.mapOpen = false;
+      const hasUnread = this.store.state.messages.some((m) => !m.read);
+      this.terminalInitialTab = (!this.store.state.flags.terminalChecked || hasUnread) ? 'messages' : 'quests';
+      if (document.pointerLockElement === this.renderer.domElement) {
+        document.exitPointerLock();
+      }
+      if (!this.store.state.flags.terminalChecked) {
+        this.fireQuestEvent('check_terminal');
+      }
     }
     this.emitHUD();
   }
@@ -1228,6 +1572,11 @@ export class EmberCityEngine {
   public updateSettings(patch: Partial<GameSettings>): void {
     this.store.updateSettings(patch);
     if (patch.quality) this.setQuality(patch.quality);
+    if (typeof patch.renderScale === 'number') this.applyRendererScale(this.quality);
+    if (typeof patch.masterVolume === 'number' || typeof patch.musicVolume === 'number') {
+      this.applyAudioVolumes();
+    }
+    this.emitHUD();
   }
 
   public buyUpgrade(id: UpgradeId): void {
@@ -1285,16 +1634,33 @@ export class EmberCityEngine {
     const qid = this.store.state.activeQuestId;
     const step = qid ? this.store.state.questStep[qid] ?? 0 : 0;
     this.district.syncWorldState(this.store.state.flags, this.store.state.collectibles, qid, step);
+    this.district.setBusWaiterUmbrella(this.store.state.flags.umbrellaDelivered);
+    const obj = this.store.getActiveObjective();
+    this.district.setGuideTarget(obj && obj.scene === 'district' ? { x: obj.pos[0], z: obj.pos[2] } : null);
   }
 
   private fireQuestEvent(event: string): void {
     const out = applyQuestEvent(this.store, event);
+    if (out.playBreakerFix) this.district?.audio.playPowerRestore();
+    if (out.playTapeClue) this.district?.audio.playTapeClue();
+    if (out.playSkywalkClimax) {
+      this.district?.audio.playSkywalkClimax();
+      this.district?.triggerSkywalkSignal();
+      this.skywalkGazeTimer = 0.001;
+    }
+    if (out.playDoorUnlock) {
+      this.district?.audio.playChime();
+      this.cathedral?.audio.playBell(0.28);
+    }
+    if (out.unlockUmbrellaNpc) {
+      this.district?.setBusWaiterUmbrella(true);
+    }
     if (out.playChime) this.district?.audio.playChime();
     if (out.playBell) {
       this.cathedral?.audio.playBell(0.32);
       this.district?.audio.playBell(0.24);
     }
-    if (out.toast) this.showToast(out.toast, 4000);
+    if (out.toast) this.showToast(out.toast, 4400);
     if (out.collected) {
       if (document.pointerLockElement === this.renderer.domElement) document.exitPointerLock();
       this.collectedCard = out.collected;
@@ -1324,6 +1690,7 @@ export class EmberCityEngine {
     this.activeDialogueMap = map;
     this.activeDialogueId = 'start';
     this.activeDialogueNpc = npcId;
+    this.district?.audio.playDialogueVoice(npcId);
     this.emitHUD();
   }
 
@@ -1354,6 +1721,7 @@ export class EmberCityEngine {
     }
     if (choice.next && this.activeDialogueMap && this.activeDialogueMap[choice.next]) {
       this.activeDialogueId = choice.next;
+      this.district?.audio.playDialogueVoice(this.activeDialogueNpc ?? undefined);
       this.emitHUD();
     } else {
       this.closeDialogue();
@@ -1374,22 +1742,38 @@ export class EmberCityEngine {
   private isNearClimaxStand(): boolean {
     return (
       this.activeScene === 'cathedral' &&
-      this.store.state.activeQuestId === 'q5_relight' &&
-      this.store.state.questStep.q5_relight === 2 &&
+      this.store.state.flags.cityRelit &&
       !this.store.state.flags.cathedralClimaxDone &&
       Math.hypot(this.cathPlayerPos.x + 11.4, this.cathPlayerPos.z - 8.5) < 3.4
     );
   }
 
+  private isNearAptDoor(): boolean {
+    return this.activeScene === 'apartment' && this.playerPos.z > 2.55 && Math.abs(this.playerPos.x - 0.45) < 1.9;
+  }
+
   public handleApartmentInteract(): void {
     if (this.isNearTerminal() && !this.seated) {
-      this.toggleTerminal(true);
+      if (!this.store.state.flags.sealInspected) {
+        this.openSealInspect(true);
+      } else {
+        this.toggleTerminal(true);
+      }
+      return;
+    }
+    if (this.isNearAptDoor() && !this.seated) {
+      this.switchScene('district', '电梯下行 · 58F → 1F 潮汐街区');
       return;
     }
     this.toggleSit();
+    if (this.endingTimer !== null) {
+      clearTimeout(this.endingTimer);
+      this.endingTimer = null;
+    }
     if (this.seated && this.store.state.flags.cathedralClimaxDone && !this.store.state.flags.chapter1Done) {
-      window.setTimeout(() => {
-        this.fireQuestEvent('chapter1_ending');
+      this.endingTimer = window.setTimeout(() => {
+        this.endingTimer = null;
+        if (this.seated && this.activeScene === 'apartment') this.fireQuestEvent('chapter1_ending');
       }, 1600);
     }
   }
@@ -1427,11 +1811,8 @@ export class EmberCityEngine {
 
   setQuality(q: QualityPreset): void {
     this.quality = q;
-    const pr = q === 'high' ? Math.min(window.devicePixelRatio || 1, 2) : q === 'medium' ? 1.25 : 1.0;
-    this.renderer.setPixelRatio(pr);
-    const w = this.container.clientWidth || window.innerWidth;
-    const h = this.container.clientHeight || window.innerHeight;
-    this.renderer.setSize(w, h);
+    this.applyRendererScale(q);
+    if (this.aptMoonLight) this.aptMoonLight.shadow.needsUpdate = true;
     this.showToast(`画质已切换：${q === 'high' ? '高' : q === 'medium' ? '中' : '低'}`);
   }
 
@@ -1451,6 +1832,9 @@ export class EmberCityEngine {
     this.seated = false;
     this.cathSeated = false;
     this.distSeated = false;
+    this.isDragging = false;
+    this.dragMoved = false;
+    this.keys.clear();
 
     // Preserve player position when leaving current zone
     if (fromScene === 'apartment') {
@@ -1482,8 +1866,10 @@ export class EmberCityEngine {
         await sub.init();
         this.substation = sub;
         this.setupSubstationPostProcessing();
+        await this.warmUpScenePipeline(sub.scene, this.subPipeline);
         this.loadingScene = null;
       }
+      this.store.markSceneDiscovered('substation');
       this.activeScene = 'substation';
       if (this.store.state.questStatus.q4_substation_03 === 'active' && this.store.state.questStep.q4_substation_03 === 0) {
         this.store.setQuest('q4_substation_03', 'active', 1);
@@ -1493,6 +1879,7 @@ export class EmberCityEngine {
       this.cathedral?.audio.setActive(false);
       await this.substation.initAudio().catch(() => {});
       this.substation.setActiveAudio(true);
+      this.applyAudioVolumes();
       this.substation.resetToEntry();
       this.subPlayerPos.set(0.0, 1.68, 5.2);
       this.camera.position.copy(this.subPlayerPos);
@@ -1507,27 +1894,52 @@ export class EmberCityEngine {
 
     if (target === 'district') {
       if (!this.district) {
+        const tTotal0 = performance.now();
+        this.loadingStartMs = tTotal0;
         this.loadingScene = 'district';
-        this.loadingLabel = '电梯下行 · 正在进入潮汐街区…';
-        this.loadingPct = 6;
+        this.loadingLabel = '电梯下行 · 准备加载潮汐街区…';
+        this.loadingPct = 4;
+        if (this.loadingTimer !== null) clearInterval(this.loadingTimer);
+        this.loadingTimer = window.setInterval(() => {
+          if (this.loadingScene) this.emitHUD();
+        }, 250);
         this.emitHUD();
+        await this.nextFrame();
+
         const dist = new DistrictScene();
         await dist.load((lbl, pct) => {
           this.loadingLabel = lbl;
           this.loadingPct = pct;
           this.emitHUD();
         });
+        const loadMs = Math.round(performance.now() - tTotal0);
         this.district = dist;
         this.setupDistrictPostProcessing();
+        this.district.requestShadowRefresh();
+        const warm = await this.warmUpScenePipeline(dist.scene, this.distPipeline, '潮汐街区');
+        const totalMs = Math.round(performance.now() - tTotal0);
+        this.lastLoadMetrics = { scene: 'district', totalMs, loadMs, compileMs: warm.compileMs, warmupRenderMs: warm.warmupRenderMs };
+        if (this.loadingTimer !== null) {
+          clearInterval(this.loadingTimer);
+          this.loadingTimer = null;
+        }
         this.loadingScene = null;
+      } else {
+        this.district.requestShadowRefresh();
       }
+      this.store.markSceneDiscovered('district');
       this.activeScene = 'district';
       this.audio.setMusicEnabled(false);
       this.cathedral?.audio.setActive(false);
       this.substation?.setActiveAudio(false);
-      await this.district.audio.init().catch(() => {});
-      this.district.audio.setActive(true);
-      this.district.audio.playChime();
+      // Load 10 MB ambient .ogg audio in background so visual entry isn't delayed!
+      void this.district.audio.init().then(() => {
+        if (this.activeScene === 'district' && this.district) {
+          this.district.audio.setActive(true);
+          this.applyAudioVolumes();
+          this.district.audio.playChime();
+        }
+      }).catch(() => {});
       this.syncDistrictState();
 
       if (fromScene === 'substation') {
@@ -1560,6 +1972,8 @@ export class EmberCityEngine {
       this.camera.fov = 55;
       this.camera.updateProjectionMatrix();
       this.renderer.toneMappingExposure = 1.04;
+      this.syncSavePos();
+      this.store.saveAuto();
       window.setTimeout(() => { this.transitionBanner = null; this.emitHUD(); }, 950);
       this.emitHUD();
       return;
@@ -1579,17 +1993,26 @@ export class EmberCityEngine {
         });
         this.cathedral = cath;
         this.setupCathedralPostProcessing();
+        this.loadingLabel = '预热大教堂光影管线…';
+        this.loadingPct = 97;
+        this.emitHUD();
+        this.cathedral.requestShadowRefresh();
+        await this.warmUpScenePipeline(cath.scene, this.cathPipeline);
         this.loadingScene = null;
+      } else {
+        this.cathedral.requestShadowRefresh();
       }
       if (this.store.state.flags.cathedralClimaxDone) {
         this.cathedral.setClimaxDone();
       }
+      this.store.markSceneDiscovered('cathedral');
       this.activeScene = 'cathedral';
       this.audio.setMusicEnabled(false);
       this.district?.audio.setActive(false);
       this.substation?.setActiveAudio(false);
       await this.cathedral.audio.init().catch(() => {});
       this.cathedral.audio.setActive(true);
+      this.applyAudioVolumes();
 
       const sp = this.cathedral.meta.spawnPlaza;
       const st = this.cathedral.meta.spawnPlazaTarget;
@@ -1615,10 +2038,16 @@ export class EmberCityEngine {
 
     // Returning to 58F Penthouse Apartment
     this.activeScene = 'apartment';
+    this.mapOpen = false;
+    if (this.endingTimer !== null) {
+      clearTimeout(this.endingTimer);
+      this.endingTimer = null;
+    }
     this.cathedral?.audio.setActive(false);
     this.district?.audio.setActive(false);
     this.substation?.setActiveAudio(false);
     this.audio.setMusicEnabled(true);
+    this.applyAudioVolumes();
     this.camera.fov = 54;
     this.camera.updateProjectionMatrix();
     this.playerPos.copy(this.savedStandingPos);
@@ -1688,9 +2117,11 @@ export class EmberCityEngine {
     const step = qid ? this.store.state.questStep[qid] ?? 0 : 0;
     const st = this.district.getInteractionState(this.distPlayerPos, this.distSeated, this.store.state.flags, this.store.state.collectibles, qid, step);
     if (st.nearRamenBreaker) {
-      this.startRestoration('ramen_breaker_fixed', '正在修复面摊分流开关…', 1.4);
+      this.openBreakerModal('ramen_breaker_fixed');
     } else if (st.nearStreetBox) {
-      this.startRestoration('street_lamps_restored', '正在接入铜质线圈 · 重启主街路灯…', 1.8);
+      this.openBreakerModal('street_lamps_restored');
+    } else if (st.nearSatchel) {
+      this.fireQuestEvent('q1_satchel_checked');
     } else if (st.nearBookshopDrop) {
       this.fireQuestEvent('q2_deliver_soup');
     } else if (st.nearSkywalkCapsule) {
@@ -1703,16 +2134,12 @@ export class EmberCityEngine {
       if (this.store.state.flags.substationUnlocked) {
         this.switchScene('substation', '开启检修铁门 · 潮汐三号变电站');
       } else {
-        this.showToast('检修铁门被锁住了。也许圣光大教堂的守灯人知道钥匙在哪。', 3400);
+        this.showToast('检修铁门锁着。去问问教堂里的夜间管理员瑟琳吧。', 3400);
       }
     } else if (st.nearNPC) {
       this.openDialogueFor(st.nearNPC.id);
     } else if (st.nearMinorNPC) {
-      if (
-        st.nearMinorNPC.id === 'bus_wait_0' &&
-        this.store.state.carrying === 'spare_umbrella' &&
-        !this.store.state.flags.umbrellaDelivered
-      ) {
+      if (st.nearMinorNPC.id === 'bus_wait_0' && this.store.canInteractUmbrellaBusStop()) {
         this.fireQuestEvent('s1_deliver_umbrella');
         return;
       }
@@ -1974,7 +2401,238 @@ export class EmberCityEngine {
     return Math.hypot(dx, dz) < 2.25;
   }
 
-  private computeWaypoint(): HUDWaypoint | null {
+  public getRadarSnapshot(): RadarSnapshot {
+    const p =
+      this.activeScene === 'apartment'
+        ? this.playerPos
+        : this.activeScene === 'district'
+          ? this.distPlayerPos
+          : this.activeScene === 'substation'
+            ? this.subPlayerPos
+            : this.cathPlayerPos;
+    const obj = this.store.getActiveObjective();
+    const isNpcObj = (x: number, z: number) =>
+      Boolean(obj && obj.scene === this.activeScene && Math.hypot(obj.pos[0] - x, obj.pos[2] - z) < 2.2);
+
+    let npcs: RadarNPC[] = [];
+    if (this.activeScene === 'district' && this.district) {
+      npcs = this.district.npcs.getRadarNPCs().map((n) => ({ ...n, hasQuest: n.named && isNpcObj(n.x, n.z) }));
+    } else if (this.activeScene === 'cathedral' && this.cathedral) {
+      npcs = this.cathedral.npcs.getRadarNPCs().map((n) => ({ ...n, hasQuest: n.named && isNpcObj(n.x, n.z) }));
+    }
+
+    const zoneLabel =
+      this.activeScene === 'apartment'
+        ? '星烬寓所 · 58F'
+        : this.activeScene === 'substation'
+          ? '潮汐三号变电站'
+          : this.activeScene === 'cathedral'
+            ? (this.cathPlayerPos.z < 24 ? '圣光大教堂 · 主厅' : '圣光大教堂 · 前广场')
+            : (this.district?.getZoneLabel(this.distPlayerPos) ?? '潮汐主街');
+
+    return {
+      scene: this.activeScene,
+      x: p.x,
+      z: p.z,
+      yaw: this.yaw,
+      zoneLabel,
+      npcs,
+      cars: this.activeScene === 'district' && this.district ? this.district.traffic.getRadarCars() : [],
+      drones: this.activeScene === 'substation' && this.substation ? this.substation.getRadarDrones() : [],
+      objective: obj ? { scene: obj.scene, x: obj.pos[0], z: obj.pos[2], label: obj.label, color: obj.scene === 'substation' ? '#6ce8e2' : '#f4cf8e' } : null,
+      customPin: this.store.state.customWaypoint,
+      substationUnlocked: this.store.state.flags.substationUnlocked,
+      skywalkUnlocked: this.store.state.flags.noraTapePlayed || this.store.state.flags.skywalkCapsuleFound,
+    };
+  }
+
+  /**
+   * 2D segment-vs-AABB sightline test against District building volumes so NPC overhead tags
+   * and 3D objective markers NEVER float straight through solid walls and lead players astray.
+   */
+  private hasClearDistrictSightline(ax: number, az: number, bx: number, bz: number): boolean {
+    const segHitsBox = (x1: number, z1: number, x2: number, z2: number): boolean => {
+      let tmin = 0;
+      let tmax = 1;
+      const dx = bx - ax;
+      const dz = bz - az;
+      if (Math.abs(dx) < 1e-6) {
+        if (ax < x1 || ax > x2) return false;
+      } else {
+        const inv = 1 / dx;
+        let t1 = (x1 - ax) * inv;
+        let t2 = (x2 - ax) * inv;
+        if (t1 > t2) [t1, t2] = [t2, t1];
+        tmin = Math.max(tmin, t1);
+        tmax = Math.min(tmax, t2);
+        if (tmin > tmax) return false;
+      }
+      if (Math.abs(dz) < 1e-6) {
+        if (az < z1 || az > z2) return false;
+      } else {
+        const inv = 1 / dz;
+        let t1 = (z1 - az) * inv;
+        let t2 = (z2 - az) * inv;
+        if (t1 > t2) [t1, t2] = [t2, t1];
+        tmin = Math.max(tmin, t1);
+        tmax = Math.min(tmax, t2);
+        if (tmin > tmax) return false;
+      }
+      return tmin < 0.96 && tmax > 0.04;
+    };
+
+    const inCafe = (x: number, z: number) => x >= -20.4 && x <= -8.8 && z >= -2.0 && z <= 12.0;
+    const inWorkshop = (x: number, z: number) => x >= 8.8 && x <= 22.8 && z >= 17.5 && z <= 31.5;
+
+    for (const b of SCENE_MAPS.district.buildings) {
+      if (b.kind === 'stall' || b.kind === 'furniture' || b.kind === 'counter' || b.kind === 'platform' || b.kind === 'pillar') continue;
+      // If both viewer and target are inside the same enterable shop, sightline is open.
+      if (b.id === 'cafe_glow' && inCafe(ax, az) && inCafe(bx, bz)) continue;
+      if (b.id === 'workshop_ember' && inWorkshop(ax, az) && inWorkshop(bx, bz)) continue;
+      // Ignore the far wall when viewer is standing right in front of the open west/east shop doorway!
+      if (b.id === 'workshop_ember' && !inWorkshop(ax, az) && inWorkshop(bx, bz)) {
+        if (ax < 8.8) {
+          const tDoor = (8.8 - ax) / (bx - ax || 1);
+          const zAtDoor = az + (bz - az) * tDoor;
+          if (tDoor >= 0 && tDoor <= 1 && zAtDoor > 21.5 && zAtDoor < 27.5) continue;
+        }
+      }
+      if (b.id === 'cafe_glow' && !inCafe(ax, az) && inCafe(bx, bz)) {
+        if (ax > -8.8) {
+          const tDoor = (-8.8 - ax) / (bx - ax || 1);
+          const zAtDoor = az + (bz - az) * tDoor;
+          if (tDoor >= 0 && tDoor <= 1 && zAtDoor > 5.7 && zAtDoor < 8.3) continue;
+        }
+      }
+      if (segHitsBox(b.x1, b.z1, b.x2, b.z2)) return false;
+    }
+    return true;
+  }
+
+  private resolveDistrictWaypointAnchor(goal: [number, number, number], fallbackLabel: string): {
+    pos: [number, number, number];
+    label: string;
+    totalDist: number;
+    isDoorProxy: boolean;
+  } {
+    const px = this.distPlayerPos.x;
+    const pz = this.distPlayerPos.z;
+    const route = computeDistrictRoute(px, pz, goal[0], goal[2]);
+    let totalDist = 0;
+    for (let i = 0; i < route.length - 1; i++) {
+      totalDist += Math.hypot(route[i + 1].x - route[i].x, route[i + 1].z - route[i].z);
+    }
+
+    const clear = this.hasClearDistrictSightline(px, pz, goal[0], goal[2]);
+    if (clear) {
+      return { pos: goal, label: fallbackLabel, totalDist, isDoorProxy: false };
+    }
+
+    const inWorkshopGoal = goal[0] >= 8.8 && goal[0] <= 22.8 && goal[2] >= 17.5 && goal[2] <= 31.5;
+    const inCafeGoal = goal[0] >= -20.4 && goal[0] <= -8.8 && goal[2] >= -2.0 && goal[2] <= 12.0;
+
+    // Guide cleanly to the unobstructed open doorway first, never through solid walls!
+    if (inWorkshopGoal && !(px >= 8.8 && px <= 22.8 && pz >= 17.5 && pz <= 31.5)) {
+      const doorX = 7.4;
+      const doorZ = 24.5;
+      if (this.hasClearDistrictSightline(px, pz, doorX, doorZ) || Math.abs(px) < 7.8) {
+        const doorDist = Math.abs(px - doorX) + Math.abs(pz - doorZ);
+        return { pos: [doorX, 2.05, doorZ], label: '余烬工坊西门入口', totalDist: doorDist, isDoorProxy: true };
+      }
+    }
+    if (inCafeGoal && !(px >= -20.4 && px <= -8.8 && pz >= -2.0 && pz <= 12.0)) {
+      const doorX = -7.4;
+      const doorZ = 7.0;
+      if (this.hasClearDistrictSightline(px, pz, doorX, doorZ) || Math.abs(px) < 7.8) {
+        const doorDist = Math.abs(px - doorX) + Math.abs(pz - doorZ);
+        return { pos: [doorX, 2.05, doorZ], label: '微光咖啡馆东门入口', totalDist: doorDist, isDoorProxy: true };
+      }
+    }
+
+    // Otherwise point at the furthest unobstructed node along the street route
+    let best = route[Math.min(1, route.length - 1)];
+    for (let i = route.length - 1; i >= 1; i--) {
+      if (this.hasClearDistrictSightline(px, pz, route[i].x, route[i].z)) {
+        best = route[i];
+        break;
+      }
+    }
+    const label = inWorkshopGoal ? '沿主街前往余烬工坊' : inCafeGoal ? '沿主街前往微光咖啡馆' : fallbackLabel;
+    return { pos: [best.x, 1.95, best.z], label, totalDist, isDoorProxy: true };
+  }
+
+  private computeNPCMarkers(): NPCWorldMarker[] {
+    if (this.activeScene !== 'district' && this.activeScene !== 'cathedral') return [];
+    const obj = this.store.getActiveObjective();
+    const raw =
+      this.activeScene === 'district' && this.district
+        ? this.district.npcs.getNamedWorldMarkers()
+        : this.activeScene === 'cathedral' && this.cathedral
+          ? [{ id: 'sister_serene' as NPCId, label: '瑟琳', x: 2.85, y: 1.40 + 1.98, z: -39.6 }]
+          : [];
+    const out: NPCWorldMarker[] = [];
+    for (const m of raw) {
+      this.tmpV0.set(m.x, m.y, m.z);
+      const dist = this.camera.position.distanceTo(this.tmpV0);
+      const hasQuest = Boolean(obj && obj.scene === this.activeScene && Math.hypot(obj.pos[0] - m.x, obj.pos[2] - m.z) < 2.6);
+      if (!hasQuest && dist > 20) continue;
+      // Never project NPC marker straight through solid District building walls!
+      if (this.activeScene === 'district' && !this.hasClearDistrictSightline(this.camera.position.x, this.camera.position.z, m.x, m.z)) {
+        continue;
+      }
+      this.tmpProj.copy(this.tmpV0).project(this.camera);
+      if (this.tmpProj.z <= -1 || this.tmpProj.z >= 1) continue;
+      const sx = this.tmpProj.x * 0.5 + 0.5;
+      const sy = -this.tmpProj.y * 0.5 + 0.5;
+      if (sx < 0.04 || sx > 0.96 || sy < 0.06 || sy > 0.88) continue;
+      const color = m.id === 'master_lin' ? '#e89c52' : m.id === 'mechanic_kai' ? '#58c9c2' : m.id === 'barista_nora' ? '#e6a6b4' : '#b8c4e8';
+      const meta = NPC_DISPLAY_NAMES[m.id];
+      out.push({
+        id: m.id,
+        label: meta.name,
+        roleShort: meta.role.split('·').pop()?.trim() || '',
+        x: sx,
+        y: sy,
+        dist: Math.round(dist),
+        hasQuest,
+        color,
+        trust: this.store.state.npcs[m.id]?.trust ?? 0,
+      });
+    }
+    return out;
+  }
+
+  private computeWorldBadges(): WorldBadgeMarker[] {
+    const out: WorldBadgeMarker[] = [];
+    const pushIfVisible = (id: string, label: string, wx: number, wy: number, wz: number, maxDist: number, color: string, checkLOS = false) => {
+      this.tmpV0.set(wx, wy, wz);
+      const dist = this.camera.position.distanceTo(this.tmpV0);
+      if (dist > maxDist) return;
+      if (checkLOS && this.activeScene === 'district' && !this.hasClearDistrictSightline(this.camera.position.x, this.camera.position.z, wx, wz)) return;
+      this.tmpProj.copy(this.tmpV0).project(this.camera);
+      if (this.tmpProj.z <= -1 || this.tmpProj.z >= 1) return;
+      const sx = this.tmpProj.x * 0.5 + 0.5;
+      const sy = -this.tmpProj.y * 0.5 + 0.5;
+      if (sx < 0.06 || sx > 0.94 || sy < 0.08 || sy > 0.84) return;
+      out.push({ id, label, x: sx, y: sy, dist: Math.round(dist), color });
+    };
+
+    const f = this.store.state.flags;
+    if (this.activeScene === 'apartment' && !f.sealInspected) {
+      pushIfVisible('apt_seal', '! 破损封签 · 按 E 查验', -4.62, 1.04, -1.12, 8.5, '#f5c470', false);
+    } else if (this.activeScene === 'district') {
+      if (!f.ramenBreakerFixed) {
+        const bonusNote = this.store.state.questStatus.q1_first_light === 'active' ? '跳闸电箱 · E 修闸（+¥30）' : '跳闸电箱 · E 检修';
+        pushIfVisible('ramen_breaker', bonusNote, -7.25, 1.82, 13.6, 26, '#ff8e66', true);
+      }
+      if (!f.satchelChecked && this.store.state.questStatus.q1_first_light === 'active' && (this.store.state.questStep.q1_first_light ?? 0) < 2) {
+        pushIfVisible('kai_satchel', '! 防水包 · E 查验', 19.9, 1.72, 24.85, 8.5, '#f4cf8e', false);
+      }
+    }
+    return out;
+  }
+
+  private computeWaypoint(): ExtendedHUDWaypoint | null {
     if (!this.store.state.settings.showBeacon) return null;
     const obj = this.store.getActiveObjective();
     if (!obj) return null;
@@ -1983,9 +2641,9 @@ export class EmberCityEngine {
         obj.scene === 'apartment'
           ? '58F 公寓'
           : obj.scene === 'district'
-            ? '潮汐街区'
+            ? '潮汐街区（按 G 下楼）'
             : obj.scene === 'substation'
-              ? '潮汐三号变电站'
+              ? '三号变电站'
               : '圣光大教堂';
       return {
         label: `前往 ${targetName}`,
@@ -1997,24 +2655,55 @@ export class EmberCityEngine {
         crossScene: true,
       };
     }
-    const target = new THREE.Vector3(...obj.pos);
-    const dist = this.camera.position.distanceTo(target);
-    this.tmpProj.copy(target).project(this.camera);
-    const inFront = this.tmpProj.z < 1.0 && this.tmpProj.z > -1.0;
-    let sx = this.tmpProj.x * 0.5 + 0.5;
-    let sy = -this.tmpProj.y * 0.5 + 0.5;
-    if (!inFront) {
-      sx = 1.0 - sx;
-      sy = 0.85;
+
+    let targetPos: [number, number, number] = obj.pos;
+    let label = obj.label;
+    let dist = this.camera.position.distanceTo(this.tmpV0.set(obj.pos[0], obj.pos[1], obj.pos[2]));
+
+    if (this.activeScene === 'district') {
+      const routed = this.resolveDistrictWaypointAnchor(obj.pos, obj.label);
+      targetPos = routed.pos;
+      label = routed.label;
+      dist = routed.totalDist;
+      if (!routed.isDoorProxy && this.computeNPCMarkers().some((m) => m.hasQuest)) return null;
+    } else if (this.activeScene === 'apartment' && !this.store.state.flags.sealInspected && obj.questId === 'q1_first_light') {
+      // Desk already shows the crisp '! 破损封签 · 按 E 查验' badge; avoid overlapping duplicate diamond!
+      return null;
+    } else if (this.computeNPCMarkers().some((m) => m.hasQuest)) {
+      return null;
     }
-    sx = THREE.MathUtils.clamp(sx, 0.08, 0.92);
-    sy = THREE.MathUtils.clamp(sy, 0.12, 0.86);
+
+    this.tmpV0.set(targetPos[0], targetPos[1], targetPos[2]);
+    this.tmpProj.copy(this.tmpV0).project(this.camera);
+    const inFront = this.tmpProj.z < 1.0 && this.tmpProj.z > -1.0;
+    let ndcX = this.tmpProj.x;
+    let ndcY = -this.tmpProj.y;
+    if (!inFront) {
+      ndcX = -ndcX;
+      ndcY = -ndcY;
+    }
+    const offScreen = !inFront || Math.abs(ndcX) > 0.88 || Math.abs(ndcY) > 0.78;
+    if (offScreen) {
+      const angle = Math.atan2(ndcY, ndcX);
+      const ex = 0.5 + Math.cos(angle) * 0.42;
+      const ey = 0.5 + Math.sin(angle) * 0.38;
+      return {
+        label,
+        x: ex,
+        y: ey,
+        dist: Math.round(dist),
+        inFront: false,
+        angleDeg: (angle * 180) / Math.PI,
+        color: obj.scene === 'substation' ? '#6ce8e2' : '#f4cf8e',
+        crossScene: false,
+      };
+    }
     return {
-      label: obj.label,
-      x: sx,
-      y: sy,
+      label,
+      x: ndcX * 0.5 + 0.5,
+      y: ndcY * 0.5 + 0.5,
       dist: Math.round(dist),
-      inFront,
+      inFront: true,
       color: obj.scene === 'substation' ? '#6ce8e2' : '#f4cf8e',
       crossScene: false,
     };
@@ -2036,6 +2725,7 @@ export class EmberCityEngine {
       loadingScene: this.loadingScene,
       loadingLabel: this.loadingLabel,
       loadingPct: this.loadingPct,
+      loadingElapsedSec: this.loadingScene ? Math.max(0, (performance.now() - this.loadingStartMs) / 1000) : 0,
       transitionBanner: this.transitionBanner,
       toast: this.toast,
       credits: this.store.state.credits,
@@ -2063,11 +2753,17 @@ export class EmberCityEngine {
       dialogueTrust: dTrust,
       save: { ...this.store.state },
       terminalOpen: this.terminalOpen,
+      terminalInitialTab: this.terminalInitialTab,
+      sealInspectOpen: this.sealInspectOpen,
+      breakerModal: this.breakerModal,
+      mapOpen: this.mapOpen,
       pauseOpen: this.pauseOpen,
       blackBoxOpen: this.blackBoxOpen,
       collectedCard: this.collectedCard,
       endingOpen: this.endingOpen,
       waypoint: this.computeWaypoint(),
+      npcMarkers: this.computeNPCMarkers(),
+      worldBadges: this.computeWorldBadges(),
       restoration: this.restoration
         ? { id: this.restoration.event, label: this.restoration.label, progress: Math.min(1, this.restoration.t / this.restoration.dur), active: true }
         : null,
@@ -2088,6 +2784,13 @@ export class EmberCityEngine {
       continueGame: () => this.continueGame(),
       skipIntro: () => this.skipIntro(),
       openTerminal: (open = true) => this.toggleTerminal(open),
+      openSealInspect: (open = true) => this.openSealInspect(open),
+      openBreakerModal: (ev: 'ramen_breaker_fixed' | 'street_lamps_restored' = 'ramen_breaker_fixed') => this.openBreakerModal(ev),
+      getWorldBadges: () => this.computeWorldBadges(),
+      getLoadMetrics: () => this.lastLoadMetrics,
+      toggleMap: (open?: boolean) => this.toggleMap(open),
+      getRadar: () => this.getRadarSnapshot(),
+      setCustomPin: (pin: CustomWaypoint | null) => this.setCustomWaypoint(pin),
       dismissCard: () => { this.collectedCard = null; this.emitHUD(); },
       dismissPause: () => { this.pauseOpen = false; this.emitHUD(); },
       buyUpgrade: (id: UpgradeId) => this.buyUpgrade(id),
@@ -2199,8 +2902,8 @@ export class EmberCityEngine {
     this.carriedView.group.visible = !this.terminalOpen && !this.pauseOpen && !this.activeDialogueId;
     this.carriedView.update(dt, this.elapsed, movingSpeed, this.activeScene === 'substation');
     // Transform local offset into camera world space (clean subtle lower-right hand carry)
-    const offset = new THREE.Vector3(0.28, -0.30, -0.52).applyQuaternion(this.camera.quaternion);
-    this.carriedView.group.position.copy(this.camera.position).add(offset);
+    this.tmpOffset.set(0.28, -0.30, -0.52).applyQuaternion(this.camera.quaternion);
+    this.carriedView.group.position.copy(this.camera.position).add(this.tmpOffset);
     this.carriedView.group.quaternion.copy(this.camera.quaternion);
   }
 
@@ -2213,14 +2916,16 @@ export class EmberCityEngine {
     this.lastTime = now;
     this.elapsed += dt;
 
-    // Playtime & thermos warmth & periodic position auto-save
-    const blocked = this.terminalOpen || this.pauseOpen || this.blackBoxOpen || Boolean(this.collectedCard) || this.endingOpen;
-    if (!blocked) this.store.tickPlayTime(dt);
-    this.saveSyncTimer += dt;
-    if (this.saveSyncTimer > 2.5) {
-      this.saveSyncTimer = 0;
-      this.syncSavePos();
-      this.store.saveAuto();
+    // Playtime & thermos warmth & periodic position auto-save (never overwrite save while still on title screen!)
+    const blocked = this.terminalOpen || this.sealInspectOpen || Boolean(this.breakerModal) || this.pauseOpen || this.blackBoxOpen || Boolean(this.collectedCard) || this.endingOpen;
+    if (this.hasEnteredGame && !blocked) this.store.tickPlayTime(dt);
+    if (this.hasEnteredGame && !this.loadingScene && this.introTimer < 0) {
+      this.saveSyncTimer += dt;
+      if (this.saveSyncTimer > 2.5) {
+        this.saveSyncTimer = 0;
+        this.syncSavePos();
+        this.store.saveAuto();
+      }
     }
 
     // Active restoration hold-free animation sequence
@@ -2273,15 +2978,15 @@ export class EmberCityEngine {
         this.store.state.collectibles,
       );
       this.subPrompt = it.nearCore
-        ? '取得「主谐振稳压芯」 E'
+        ? '取走「旧港主稳压芯」 E'
         : it.nearBlackBox
-          ? '读取黑匣子记录终端 E'
+          ? '读取检修站录音终端 E'
           : it.nearCollectible === 'harbor_camera'
-            ? '拾取「旧海港胶片相机」 E'
+            ? '拾取「旧港胶片相机」 E'
             : it.nearCollectible === 'amber_crystal'
-              ? '拾取「潮汐零号琥珀晶」 E'
+              ? '拾取「封存铜牌琥珀」 E'
               : it.nearExit
-                ? '爬出检修梯返回潮汐街区 E'
+                ? '爬上检修梯返回潮汐街区 E'
                 : null;
       const upd = this.substation.update(
         this.elapsed,
@@ -2294,7 +2999,7 @@ export class EmberCityEngine {
       this.subHUD = upd.hud;
       if (upd.resetPlayerTo) {
         this.subPlayerPos.set(...upd.resetPlayerTo);
-        this.showToast('被失稳脉冲捕捉，已回到安全检查点', 2600);
+        this.showToast('被巡检脉冲扫到了，已退回检查点', 2600);
       }
       this.syncCarriedToCamera(this.substation.scene, dt, movingSpeed);
       this.subPipeline.render();
@@ -2338,8 +3043,19 @@ export class EmberCityEngine {
           }
         }
       }
-      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
-      this.district.update(this.elapsed, dt, this.distPlayerPos, fwd, this.activeDialogueNpc, this.store.state.flags);
+      if (this.skywalkGazeTimer >= 0) {
+        this.skywalkGazeTimer += dt;
+        const t = Math.min(1, this.skywalkGazeTimer / 6.2);
+        if (t < 0.75 && !this.manualCameraOverride && !blocked && !this.activeDialogueId) {
+          // Gentle optional sky-gaze swell toward the answering Cathedral spire!
+          this.pitch = THREE.MathUtils.lerp(this.pitch, 0.14, Math.min(1, dt * 1.1));
+        }
+        if (this.skywalkGazeTimer > 6.5) this.skywalkGazeTimer = -1;
+      }
+      this.tmpFwd.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
+      this.district.update(this.elapsed, dt, this.distPlayerPos, this.tmpFwd, this.activeDialogueNpc, this.store.state.flags);
+      this.shadowFrameCounter++;
+      if (this.shadowFrameCounter % 6 === 0) this.district.requestShadowRefresh();
       this.syncCarriedToCamera(this.district.scene, dt, movingSpeed);
       this.distPipeline.render();
       return;
@@ -2360,7 +3076,7 @@ export class EmberCityEngine {
           this.climaxCutsceneTimer = -1;
           this.cathPlayerPos.set(0.0, 3.12, 6.0);
           this.cathedral.physics.teleport(0.0, 3.12, 6.0);
-          this.showToast('整座圣堂与城市重新亮起。现在回到 58F 公寓看看吧。', 4800);
+          this.showToast('整条主街重新亮起来了。回 58F 公寓歇一会儿吧。', 4800);
         }
       } else if (!this.manualCameraOverride && !blocked && !this.activeDialogueId) {
         if (this.cathSeated) {
@@ -2396,25 +3112,33 @@ export class EmberCityEngine {
           }
         }
       }
-      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
-      this.cathedral.update(this.elapsed, dt, this.cathPlayerPos, fwd, this.activeDialogueId !== null);
+      this.tmpFwd.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
+      this.cathedral.update(this.elapsed, dt, this.cathPlayerPos, this.tmpFwd, this.activeDialogueId !== null);
       this.syncCarriedToCamera(this.cathedral.scene, dt, movingSpeed);
       this.cathPipeline.render();
       return;
     }
 
-    // === 58F PENTHOUSE APARTMENT (with formal opening glide!) ===
+    // === 58F PENTHOUSE APARTMENT (snappy 2.8s atmospheric grid-dip opening glide!) ===
     if (this.introTimer >= 0) {
       this.introTimer += dt;
-      const t = Math.min(1, this.introTimer / 3.8);
+      const t = Math.min(1, this.introTimer / 2.8);
       const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-      const p0 = new THREE.Vector3(0.25, 1.84, -2.55);
-      const p1 = new THREE.Vector3(-2.35, 1.62, 0.25);
-      const l0 = new THREE.Vector3(3.8, -1.5, -165.0);
-      const l1 = new THREE.Vector3(-4.85, 1.05, -1.50);
-      this.camera.position.lerpVectors(p0, p1, ease);
-      this.lookAtPoint(new THREE.Vector3().lerpVectors(l0, l1, ease));
-      if (this.introTimer >= 3.85) {
+      // Subtle grounded 0.30s grid-dip flicker around t = 1.2s so the player FEELS the outage before inspecting the seal!
+      if (this.introTimer >= 1.2 && !this.introGridDipped) {
+        this.introGridDipped = true;
+        this.audio.playGridDip();
+        this.setLights(false);
+        window.setTimeout(() => { if (this.activeScene === 'apartment') this.setLights(true); }, 300);
+      }
+      this.tmpV0.set(0.25, 1.84, -2.55);
+      this.tmpV1.set(-2.35, 1.62, 0.25);
+      this.tmpL0.set(3.8, -1.5, -165.0);
+      this.tmpL1.set(-4.85, 1.05, -1.50);
+      this.camera.position.lerpVectors(this.tmpV0, this.tmpV1, ease);
+      this.tmpLook.lerpVectors(this.tmpL0, this.tmpL1, ease);
+      this.lookAtPoint(this.tmpLook);
+      if (this.introTimer >= 2.85) {
         this.skipIntro();
       }
     } else if (!this.manualCameraOverride && !blocked) {
@@ -2464,6 +3188,13 @@ export class EmberCityEngine {
     if (this.candleLight) {
       this.candleLight.intensity = 1.25 + Math.sin(this.elapsed * 11.3) * 0.14 + Math.cos(this.elapsed * 17.7) * 0.09;
     }
+    if (this.aptSealGroup && this.aptSealGlowMat) {
+      const showSeal = !this.store.state.flags.sealInspected;
+      this.aptSealGroup.visible = showSeal;
+      if (showSeal) {
+        this.aptSealGlowMat.opacity = 0.42 + Math.sin(this.elapsed * 4.0) * 0.32;
+      }
+    }
     this.audio.updateProximity(this.camera.position.z, this.rainLevel);
     this.syncCarriedToCamera(this.scene, dt, movingSpeed);
 
@@ -2479,11 +3210,15 @@ export class EmberCityEngine {
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('mousemove', this.onMouseMove);
     window.removeEventListener('mouseup', this.onMouseUp);
+    window.removeEventListener('blur', this.onWindowBlur);
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
     dom?.removeEventListener('mousedown', this.onCanvasMouseDown);
     dom?.removeEventListener('click', this.onCanvasClick);
     document.removeEventListener('pointerlockchange', this.onPointerLockChange);
     document.removeEventListener('pointerlockerror', this.onPointerLockError);
     if (this.toastTimer !== null) clearTimeout(this.toastTimer);
+    if (this.endingTimer !== null) clearTimeout(this.endingTimer);
+    if (this.loadingTimer !== null) clearInterval(this.loadingTimer);
     this.store.dispose();
     this.audio.dispose();
     this.district?.dispose();

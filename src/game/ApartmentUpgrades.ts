@@ -77,9 +77,6 @@ export class ApartmentUpgrades {
       cap.position.set(p.x, p.y - 0.016, p.z);
       sl.add(bulb, cap);
     }
-    const slPt = new THREE.PointLight(0xffbe6e, 3.8, 7.5, 1.8);
-    slPt.position.set(0.0, 2.55, -3.25);
-    sl.add(slPt);
     sl.visible = false;
     this.upgradeNodes.set('string_lights', sl);
     this.group.add(sl);
@@ -108,9 +105,7 @@ export class ApartmentUpgrades {
       puff.position.set(lx, ly, lz);
       ft.add(puff);
     }
-    const uplight = new THREE.PointLight(0xffcb88, 2.6, 4.5, 1.9);
-    uplight.position.set(0.15, 0.55, -0.18);
-    ft.add(pot, soil, trunk, uplight);
+    ft.add(pot, soil, trunk);
     ft.visible = false;
     this.upgradeNodes.set('feature_tree', ft);
     this.group.add(ft);
@@ -180,9 +175,7 @@ export class ApartmentUpgrades {
       s.rotation.x = 0.14;
       vr.add(s);
     });
-    const vrPt = new THREE.PointLight(0xffb468, 2.2, 4.0, 1.9);
-    vrPt.position.set(-0.35, 0.96, 0);
-    vr.add(stand, led, vrPt);
+    vr.add(stand, led);
     vr.visible = false;
     this.upgradeNodes.set('vinyl_rack', vr);
     this.group.add(vr);

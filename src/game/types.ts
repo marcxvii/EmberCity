@@ -4,6 +4,8 @@ export type GamePhase = 'title' | 'intro' | 'playing' | 'climax' | 'ending' | 'f
 
 export type NPCId = 'master_lin' | 'barista_nora' | 'mechanic_kai' | 'sister_serene';
 
+export type DialogueTone = 'warm' | 'guarded' | 'blunt';
+
 export type UpgradeId =
   | 'string_lights'
   | 'vinyl_rack'
@@ -120,6 +122,24 @@ export interface WorldFlags {
   chapter1Done: boolean;
   umbrellaDelivered: boolean;
   candlesLitCount: number;
+  /** Phase 5 grounded narrative progression flags */
+  ticket0314Found: boolean;
+  noraTapePlayed: boolean;
+  umbrellaUnlocked: boolean;
+  umbrellaPickedUp: boolean;
+  relayChoiceTideAlley: boolean;
+  /** Phase 6 hands-on opening clues & breaker repair */
+  sealInspected?: boolean;
+  kaiSealChoice?: 'pressed' | 'spared';
+  kaiJumperGiven?: boolean;
+  satchelChecked?: boolean;
+}
+
+export interface CustomWaypoint {
+  scene: ActiveScene;
+  x: number;
+  z: number;
+  label: string;
 }
 
 export interface GameSettings {
@@ -128,10 +148,11 @@ export interface GameSettings {
   musicVolume: number;
   mouseSens: number;
   showBeacon: boolean;
+  renderScale: number;
 }
 
-export interface SaveDataV1 {
-  version: 1;
+export interface SaveData {
+  version: 2;
   savedAt: string;
   playTimeSec: number;
   phase: GamePhase;
@@ -143,7 +164,7 @@ export interface SaveDataV1 {
   questStatus: Record<QuestId, QuestStatus>;
   questStep: Record<QuestId, number>;
   carrying: CargoId | null;
-  thermosWarmth: number; // 0..100 for Q2 cozy bonus
+  thermosWarmth: number; // 0..100 for Q2 hot broth delivery
   inventory: Array<{ id: string; name: string; count: number; note: string }>;
   upgrades: UpgradeId[];
   collectibles: CollectibleId[];
@@ -152,7 +173,15 @@ export interface SaveDataV1 {
   messages: InboxMessage[];
   newsIds: string[];
   settings: GameSettings;
+  customWaypoint: CustomWaypoint | null;
+  discoveredScenes: ActiveScene[];
+  dialogueTone?: DialogueTone;
 }
+
+/** Backwards-compatibility alias during Phase 5 engine integration. */
+export type SaveDataV1 = SaveData;
+
+export type SaveDataV2 = SaveData;
 
 export interface DialogueChoice {
   label: string;

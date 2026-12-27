@@ -67,18 +67,49 @@ export class CathedralNPCManager {
     ];
 
     const cache = new Map<string, THREE.Object3D>();
-    const [maleAnimsGltf, femaleAnimsGltf] = await Promise.all([
+    let maleAnimsGltf!: { animations: THREE.AnimationClip[] };
+    let femaleAnimsGltf!: { animations: THREE.AnimationClip[] };
+    await Promise.all([
       loader.loadAsync('/models/npc_v3/anims_male.glb'),
       loader.loadAsync('/models/npc_v3/anims_female.glb'),
       ...avatarFiles.map(async (f) => {
         try {
           const g = await loader.loadAsync(`/models/npc_v3/${f}`);
+          // Normalize materials ONCE per cached avatar model (eliminates GPU texture/material bloat!)
+          g.scene.traverse((obj) => {
+            const mesh = obj as THREE.Mesh;
+            if (!mesh.isMesh) return;
+            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            mats.forEach((m) => {
+              const sm = m as THREE.MeshStandardMaterial;
+              if (sm) {
+                sm.roughness = Math.max(0.76, sm.roughness ?? 0.8);
+                sm.metalness = 0.02;
+                if (sm.name?.toLowerCase().includes('hair') || sm.transparent) {
+                  sm.alphaTest = 0.42;
+                  sm.transparent = false;
+                  sm.depthWrite = true;
+                  sm.side = THREE.DoubleSide;
+                }
+                // Restyle Sister Serene from corporate brown office suit into soft slate-indigo caretaker attire (readable folds, zero pitch black!)
+                if (f === 'sister_serene.glb' && !sm.name?.toLowerCase().includes('skin') && !sm.name?.toLowerCase().includes('face') && !sm.name?.toLowerCase().includes('hair') && !sm.name?.toLowerCase().includes('eye') && !sm.name?.toLowerCase().includes('head')) {
+                  sm.color.setHex(0x889ec4);
+                  sm.roughness = 0.88;
+                  sm.emissive = new THREE.Color(0x141e32);
+                  sm.emissiveIntensity = 0.22;
+                }
+              }
+            });
+          });
           cache.set(f, g.scene);
         } catch (err) {
           console.warn(`Cathedral NPC v3 failed: ${f}`, err);
         }
       }),
-    ]);
+    ]).then(([m, f]) => {
+      maleAnimsGltf = m;
+      femaleAnimsGltf = f;
+    });
 
     const clipBanks: Record<'male' | 'female', Partial<Record<NPCAnimState, THREE.AnimationClip>>> = {
       male: {},
@@ -202,24 +233,8 @@ export class CathedralNPCManager {
       cloned.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
         if (!mesh.isMesh) return;
-        mesh.castShadow = true;
+        mesh.castShadow = def.role === 'sister' || idx < 5;
         mesh.receiveShadow = true;
-        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-        const clonedMats = mats.map((m) => {
-          const sm = (m as THREE.MeshStandardMaterial).clone();
-          if (sm) {
-            sm.roughness = Math.max(0.76, sm.roughness ?? 0.8);
-            sm.metalness = 0.02;
-            if (sm.name?.toLowerCase().includes('hair') || sm.transparent) {
-              sm.alphaTest = 0.42;
-              sm.transparent = false;
-              sm.depthWrite = true;
-              sm.side = THREE.DoubleSide;
-            }
-          }
-          return sm;
-        });
-        mesh.material = Array.isArray(mesh.material) ? clonedMats : clonedMats[0];
       });
 
       const wrapper = new THREE.Group();
@@ -279,7 +294,17 @@ export class CathedralNPCManager {
 
   getSisterPosition(): THREE.Vector3 {
     const s = this.npcs.find((n) => n.meta.role === 'sister');
-    return s ? s.root.position.clone() : new THREE.Vector3(3.6, 1.4, -42.2);
+    return s ? s.root.position.clone() : new THREE.Vector3(2.85, 1.4, -39.6);
+  }
+
+  getRadarNPCs(): Array<{ id: string; label: string; x: number; z: number; named: boolean }> {
+    return this.npcs.map((n) => ({
+      id: n.meta.id,
+      label: n.meta.name,
+      x: n.root.position.x,
+      z: n.root.position.z,
+      named: n.meta.role === 'sister',
+    }));
   }
 
   update(dt: number, playerPos: THREE.Vector3, talkingToSister: boolean): void {

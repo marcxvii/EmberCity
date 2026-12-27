@@ -94,11 +94,12 @@ export class CarriedItemView {
     if (movingSpeed > 0.2) this.bobTime += dt * (movingSpeed > 4.2 ? 9.5 : 6.4);
     else this.bobTime += dt * 1.4;
 
-    const amp = movingSpeed > 0.2 ? 0.018 : 0.006;
-    this.group.position.set(
-      0.32 + Math.cos(this.bobTime * 0.5) * amp * 0.8,
-      -0.28 + Math.sin(this.bobTime) * amp,
-      -0.56,
+    const amp = movingSpeed > 0.2 ? 0.016 : 0.005;
+    // Animate local itemGroup offset so camera attachment position on parent group doesn't erase bobbing!
+    this.itemGroup.position.set(
+      Math.cos(this.bobTime * 0.5) * amp * 0.75,
+      Math.sin(this.bobTime) * amp,
+      0,
     );
     this.itemGroup.rotation.y = Math.sin(elapsed * 0.9) * 0.08 - 0.35;
     if (this.currentId === 'resonator_core' && this.glowLight) {

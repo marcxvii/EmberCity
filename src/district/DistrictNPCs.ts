@@ -78,18 +78,42 @@ export class DistrictNPCManager {
     ];
 
     const cache = new Map<string, THREE.Object3D>();
-    const [maleAnimsGltf, femaleAnimsGltf] = await Promise.all([
+    let maleAnimsGltf!: { animations: THREE.AnimationClip[] };
+    let femaleAnimsGltf!: { animations: THREE.AnimationClip[] };
+    await Promise.all([
       loader.loadAsync('/models/npc_v3/anims_male.glb'),
       loader.loadAsync('/models/npc_v3/anims_female.glb'),
       ...avatarFiles.map(async (f) => {
         try {
           const g = await loader.loadAsync(`/models/npc_v3/${f}`);
+          // Normalize materials ONCE on the cached source scene so clones share materials & GPU textures!
+          g.scene.traverse((obj) => {
+            const m = obj as THREE.Mesh;
+            if (!m.isMesh) return;
+            const mats = Array.isArray(m.material) ? m.material : [m.material];
+            mats.forEach((mat) => {
+              const sm = mat as THREE.MeshStandardMaterial;
+              if (sm) {
+                sm.roughness = Math.max(0.76, sm.roughness ?? 0.8);
+                sm.metalness = 0.02;
+                if (sm.name?.toLowerCase().includes('hair') || sm.transparent) {
+                  sm.alphaTest = 0.42;
+                  sm.transparent = false;
+                  sm.depthWrite = true;
+                  sm.side = THREE.DoubleSide;
+                }
+              }
+            });
+          });
           cache.set(f, g.scene);
         } catch (err) {
           console.warn('District NPC v3 model skipped:', f, err);
         }
       }),
-    ]);
+    ]).then(([m, f]) => {
+      maleAnimsGltf = m;
+      femaleAnimsGltf = f;
+    });
 
     const clipBanks: Record<'male' | 'female', Partial<Record<DistrictNPCAnim, THREE.AnimationClip>>> = {
       male: {},
@@ -127,7 +151,7 @@ export class DistrictNPCManager {
       { id: 'pocket_talk_0', label: '休憩市民', model: 'f_01.glb', gender: 'female', role: 'talk', pos: [13.3, 0.16, -0.45], rotY: 1.05 },
       { id: 'pocket_talk_1', label: '休憩市民', model: 'm_08.glb', gender: 'male', role: 'talk', pos: [14.55, 0.16, 0.05], rotY: -2.05 },
 
-      // === BUS STOP PASSENGERS (Phone / Umbrella!) ===
+      // === BUS STOP PASSENGERS (Waiter starts WITHOUT umbrella so player's spare umbrella actually matters!) ===
       { id: 'bus_wait_0', label: '等车乘客', model: 'biz_f1.glb', gender: 'female', role: 'wait', pos: [5.35, 0.16, 37.8], rotY: -Math.PI * 0.5, umbrella: true },
       { id: 'bus_wait_1', label: '通勤市民', model: 'biz_m1.glb', gender: 'male', role: 'wait', pos: [5.75, 0.16, 34.4], rotY: -Math.PI * 0.5 },
 
@@ -174,25 +198,9 @@ export class DistrictNPCManager {
       cloned.traverse((obj) => {
         const m = obj as THREE.Mesh;
         if (!m.isMesh) return;
-        m.castShadow = idx < 12;
+        // Keep shadows only on named & close-foreground humans for crisp 1440p perf!
+        m.castShadow = def.role === 'named' || idx < 6;
         m.receiveShadow = true;
-        const mats = Array.isArray(m.material) ? m.material : [m.material];
-        const clonedMats = mats.map((mat) => {
-          const sm = (mat as THREE.MeshStandardMaterial).clone();
-          if (sm) {
-            sm.roughness = Math.max(0.76, sm.roughness ?? 0.8);
-            sm.metalness = 0.02;
-            // Subtle warm atmospheric cohesion so Rocketbox sits seamlessly inside Ember City!
-            if (sm.name?.toLowerCase().includes('hair') || sm.transparent) {
-              sm.alphaTest = 0.42;
-              sm.transparent = false;
-              sm.depthWrite = true;
-              sm.side = THREE.DoubleSide;
-            }
-          }
-          return sm;
-        });
-        m.material = Array.isArray(m.material) ? clonedMats : clonedMats[0];
       });
 
       const wrapper = new THREE.Group();
@@ -210,6 +218,8 @@ export class DistrictNPCManager {
         });
         umbrellaObj = buildRainUmbrella(idx % 2 === 0 ? 0x52829c : 0xae6470);
         umbrellaObj.rotation.set(0.05, 0, -0.04);
+        // Hide bus_wait_0's umbrella until the player delivers the spare umbrella!
+        if (def.id === 'bus_wait_0') umbrellaObj.visible = false;
         this.group.add(umbrellaObj);
       }
 
@@ -261,6 +271,33 @@ export class DistrictNPCManager {
     target.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).fadeIn(fade).play();
     if (prev && prev !== target) prev.fadeOut(fade);
     n.state = next;
+  }
+
+  public setBusWaiterUmbrella(visible: boolean): void {
+    const waiter = this.npcs.find((n) => n.def.id === 'bus_wait_0');
+    if (waiter?.umbrella) waiter.umbrella.visible = visible;
+  }
+
+  public getRadarNPCs(): Array<{ id: string; label: string; x: number; z: number; named: boolean }> {
+    return this.npcs.map((n) => ({
+      id: n.def.namedId ?? n.def.id,
+      label: n.def.label,
+      x: n.root.position.x,
+      z: n.root.position.z,
+      named: n.def.role === 'named',
+    }));
+  }
+
+  public getNamedWorldMarkers(): Array<{ id: NPCId; label: string; x: number; y: number; z: number }> {
+    return this.npcs
+      .filter((n) => n.def.role === 'named' && n.def.namedId)
+      .map((n) => ({
+        id: n.def.namedId!,
+        label: n.def.label,
+        x: n.root.position.x,
+        y: n.root.position.y + 1.98,
+        z: n.root.position.z,
+      }));
   }
 
   getNearestNamedNPC(playerPos: THREE.Vector3): { id: NPCId; label: string; dist: number } | null {

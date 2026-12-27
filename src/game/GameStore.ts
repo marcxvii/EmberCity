@@ -11,20 +11,24 @@ import type {
   ActiveScene,
   CargoId,
   CollectibleId,
+  CustomWaypoint,
+  DialogueTone,
   GamePhase,
   GameSettings,
   InboxMessage,
   NPCId,
   QuestId,
   QuestStatus,
-  SaveDataV1,
+  SaveData,
   UpgradeId,
 } from './types';
 
-const SAVE_KEY = 'ember_city_save_v1';
-const MANUAL_SAVE_KEY = 'ember_city_save_manual_v1';
+const SAVE_KEY = 'ember_city_save_v2';
+const LEGACY_SAVE_KEY = 'ember_city_save_v1';
+const MANUAL_SAVE_KEY = 'ember_city_save_manual_v2';
+const LEGACY_MANUAL_SAVE_KEY = 'ember_city_save_manual_v1';
 
-function createInitialNPCs(): SaveDataV1['npcs'] {
+function createInitialNPCs(): SaveData['npcs'] {
   return {
     master_lin: { met: false, trust: 0, talkCount: 0, flags: {} },
     barista_nora: { met: false, trust: 0, talkCount: 0, flags: {} },
@@ -33,9 +37,9 @@ function createInitialNPCs(): SaveDataV1['npcs'] {
   };
 }
 
-export function createDefaultSave(keepSettings?: GameSettings): SaveDataV1 {
+export function createDefaultSave(keepSettings?: GameSettings): SaveData {
   return {
-    version: 1,
+    version: 2,
     savedAt: new Date().toISOString(),
     playTimeSec: 0,
     phase: 'intro',
@@ -84,28 +88,47 @@ export function createDefaultSave(keepSettings?: GameSettings): SaveDataV1 {
       chapter1Done: false,
       umbrellaDelivered: false,
       candlesLitCount: 0,
+      ticket0314Found: false,
+      noraTapePlayed: false,
+      umbrellaUnlocked: false,
+      umbrellaPickedUp: false,
+      relayChoiceTideAlley: false,
+      sealInspected: false,
+      kaiJumperGiven: false,
+      satchelChecked: false,
     },
     messages: INITIAL_MESSAGES.map((m) => ({ ...m })),
     newsIds: INITIAL_NEWS.map((n) => n.id),
-    settings: keepSettings ?? {
-      quality: 'high',
-      masterVolume: 0.85,
-      musicVolume: 0.72,
-      mouseSens: 1.0,
-      showBeacon: true,
-    },
+    settings: keepSettings
+      ? {
+          ...keepSettings,
+          renderScale:
+            typeof keepSettings.renderScale === 'number' && Number.isFinite(keepSettings.renderScale)
+              ? keepSettings.renderScale
+              : 1.0,
+        }
+      : {
+          quality: 'high',
+          masterVolume: 0.85,
+          musicVolume: 0.72,
+          mouseSens: 1.0,
+          showBeacon: true,
+          renderScale: 1.0,
+        },
+    customWaypoint: null,
+    discoveredScenes: ['apartment'],
   };
 }
 
-export type GameEventListener = (state: SaveDataV1) => void;
+export type GameEventListener = (state: SaveData) => void;
 
 export class GameStore {
-  public state: SaveDataV1;
+  public state: SaveData;
   private listeners = new Set<GameEventListener>();
   private autoSaveTimer: number | null = null;
 
   constructor() {
-    const loaded = this.readFromKey(SAVE_KEY);
+    const loaded = this.readFromKey(SAVE_KEY) ?? this.readFromKey(LEGACY_SAVE_KEY);
     this.state = loaded ?? createDefaultSave();
   }
 
@@ -127,43 +150,102 @@ export class GameStore {
     }, 350);
   }
 
-  private readFromKey(key: string): SaveDataV1 | null {
+  private migrateParsed(raw: unknown): SaveData | null {
+    if (!raw || typeof raw !== 'object') return null;
+    const parsed = raw as Record<string, unknown>;
+    const ver = parsed.version;
+    if (ver !== 1 && ver !== 2) return null;
+
+    const base = createDefaultSave();
+    const p = parsed as Partial<SaveData>;
+
+    const flags = { ...base.flags, ...(p.flags ?? {}) };
+    const questStatus = { ...base.questStatus, ...(p.questStatus ?? {}) };
+    const questStep = { ...base.questStep, ...(p.questStep ?? {}) };
+
+    // Safe migration from v1 saves into v2 narrative step semantics
+    if (ver === 1) {
+      if (flags.bookshopThermosDelivered && !flags.ticket0314Found) {
+        flags.ticket0314Found = true;
+      }
+      if (flags.skywalkCapsuleFound && !flags.noraTapePlayed) {
+        flags.noraTapePlayed = true;
+      }
+      if (questStatus.s1_umbrella_favor === 'active' || questStatus.s1_umbrella_favor === 'completed') {
+        flags.umbrellaUnlocked = true;
+      }
+      if (p.carrying === 'spare_umbrella' || flags.umbrellaDelivered) {
+        flags.umbrellaPickedUp = true;
+      }
+      // In v1, Q2 step 1 was deliver_soup and step 2 was fix_street_box; v2 swaps them.
+      if (questStatus.q2_warm_ticket === 'active') {
+        if (flags.bookshopThermosDelivered && !flags.streetLampsRestored) {
+          questStep.q2_warm_ticket = 1;
+        } else if (flags.streetLampsRestored && !flags.bookshopThermosDelivered) {
+          questStep.q2_warm_ticket = 2;
+        }
+      }
+    }
+
+    const discovered = Array.isArray(p.discoveredScenes)
+      ? Array.from(new Set(p.discoveredScenes)) as ActiveScene[]
+      : Array.from(new Set<ActiveScene>(['apartment', (p.activeScene as ActiveScene) || 'apartment']));
+
+    const messages =
+      Array.isArray(p.messages) && p.messages.length > 0
+        ? p.messages
+        : base.messages;
+
+    return {
+      ...base,
+      ...p,
+      version: 2,
+      questStatus,
+      questStep,
+      npcs: {
+        master_lin: { ...base.npcs.master_lin, ...(p.npcs?.master_lin ?? {}) },
+        barista_nora: { ...base.npcs.barista_nora, ...(p.npcs?.barista_nora ?? {}) },
+        mechanic_kai: { ...base.npcs.mechanic_kai, ...(p.npcs?.mechanic_kai ?? {}) },
+        sister_serene: { ...base.npcs.sister_serene, ...(p.npcs?.sister_serene ?? {}) },
+      },
+      flags,
+      messages,
+      settings: {
+        ...base.settings,
+        ...(p.settings ?? {}),
+        renderScale:
+          typeof p.settings?.renderScale === 'number' && Number.isFinite(p.settings.renderScale)
+            ? p.settings.renderScale
+            : 1.0,
+      },
+      customWaypoint: p.customWaypoint ?? null,
+      discoveredScenes: discovered,
+      dialogueTone: p.dialogueTone,
+    };
+  }
+
+  private readFromKey(key: string): SaveData | null {
     try {
       const raw = localStorage.getItem(key);
       if (!raw) return null;
-      const parsed = JSON.parse(raw) as Partial<SaveDataV1>;
-      if (!parsed || parsed.version !== 1) return null;
-      const base = createDefaultSave();
-      return {
-        ...base,
-        ...parsed,
-        questStatus: { ...base.questStatus, ...(parsed.questStatus ?? {}) },
-        questStep: { ...base.questStep, ...(parsed.questStep ?? {}) },
-        npcs: {
-          master_lin: { ...base.npcs.master_lin, ...(parsed.npcs?.master_lin ?? {}) },
-          barista_nora: { ...base.npcs.barista_nora, ...(parsed.npcs?.barista_nora ?? {}) },
-          mechanic_kai: { ...base.npcs.mechanic_kai, ...(parsed.npcs?.mechanic_kai ?? {}) },
-          sister_serene: { ...base.npcs.sister_serene, ...(parsed.npcs?.sister_serene ?? {}) },
-        },
-        flags: { ...base.flags, ...(parsed.flags ?? {}) },
-        settings: { ...base.settings, ...(parsed.settings ?? {}) },
-      };
+      return this.migrateParsed(JSON.parse(raw));
     } catch {
       return null;
     }
   }
 
   hasAutoSave(): boolean {
-    return this.readFromKey(SAVE_KEY) !== null;
+    return this.readFromKey(SAVE_KEY) !== null || this.readFromKey(LEGACY_SAVE_KEY) !== null;
   }
 
   hasManualSave(): boolean {
-    return this.readFromKey(MANUAL_SAVE_KEY) !== null;
+    return this.readFromKey(MANUAL_SAVE_KEY) !== null || this.readFromKey(LEGACY_MANUAL_SAVE_KEY) !== null;
   }
 
   saveAuto(): void {
     try {
       this.state.savedAt = new Date().toISOString();
+      this.state.version = 2;
       localStorage.setItem(SAVE_KEY, JSON.stringify(this.state));
     } catch {
       // Ignore quota issues in private browsing
@@ -173,6 +255,7 @@ export class GameStore {
   saveManual(): boolean {
     try {
       this.state.savedAt = new Date().toISOString();
+      this.state.version = 2;
       const s = JSON.stringify(this.state);
       localStorage.setItem(MANUAL_SAVE_KEY, s);
       localStorage.setItem(SAVE_KEY, s);
@@ -183,7 +266,7 @@ export class GameStore {
   }
 
   loadAuto(): boolean {
-    const s = this.readFromKey(SAVE_KEY);
+    const s = this.readFromKey(SAVE_KEY) ?? this.readFromKey(LEGACY_SAVE_KEY);
     if (!s) return false;
     this.state = s;
     this.emit(false);
@@ -191,7 +274,7 @@ export class GameStore {
   }
 
   loadManual(): boolean {
-    const s = this.readFromKey(MANUAL_SAVE_KEY);
+    const s = this.readFromKey(MANUAL_SAVE_KEY) ?? this.readFromKey(LEGACY_MANUAL_SAVE_KEY);
     if (!s) return false;
     this.state = s;
     this.emit(true);
@@ -208,12 +291,32 @@ export class GameStore {
 
   syncPosition(scene: ActiveScene, pos: [number, number, number], yaw: number): void {
     this.state.activeScene = scene;
+    if (!this.state.discoveredScenes.includes(scene)) {
+      this.state.discoveredScenes.push(scene);
+    }
     this.state.playerPos = [
       Math.round(pos[0] * 100) / 100,
       Math.round(pos[1] * 100) / 100,
       Math.round(pos[2] * 100) / 100,
     ];
     this.state.playerYaw = Math.round(yaw * 1000) / 1000;
+  }
+
+  markSceneDiscovered(scene: ActiveScene): void {
+    if (!this.state.discoveredScenes.includes(scene)) {
+      this.state.discoveredScenes.push(scene);
+      this.emit();
+    }
+  }
+
+  setCustomWaypoint(wp: CustomWaypoint | null): void {
+    this.state.customWaypoint = wp;
+    this.emit();
+  }
+
+  setDialogueTone(tone: DialogueTone): void {
+    this.state.dialogueTone = tone;
+    this.emit();
   }
 
   tickPlayTime(dt: number): void {
@@ -261,6 +364,10 @@ export class GameStore {
     return this.state.messages.filter((m) => !m.read).length;
   }
 
+  hasItem(id: string): boolean {
+    return this.state.inventory.some((i) => i.id === id && i.count > 0);
+  }
+
   addCredits(amount: number): void {
     this.state.credits = Math.max(0, Math.round(this.state.credits + amount));
     this.emit();
@@ -278,6 +385,14 @@ export class GameStore {
     if (existing) existing.count += count;
     else this.state.inventory.push({ id, name, count, note });
     this.emit();
+  }
+
+  removeItem(id: string): void {
+    const idx = this.state.inventory.findIndex((i) => i.id === id);
+    if (idx !== -1) {
+      this.state.inventory.splice(idx, 1);
+      this.emit();
+    }
   }
 
   buyUpgrade(id: UpgradeId): { ok: boolean; reason?: string } {
@@ -320,7 +435,6 @@ export class GameStore {
     if (typeof step === 'number') this.state.questStep[id] = step;
     if (status === 'active') this.state.activeQuestId = id;
     else if (status === 'completed' && this.state.activeQuestId === id) {
-      // Pick next active main/side quest automatically
       const nextActive = (Object.keys(this.state.questStatus) as QuestId[]).find(
         (qid) => this.state.questStatus[qid] === 'active',
       );
@@ -334,6 +448,49 @@ export class GameStore {
       this.state.activeQuestId = id;
       this.emit();
     }
+  }
+
+  /**
+   * World-interaction predicates decoupled from activeQuestId
+   * so focusing a side quest never locks out main quest props or repairs.
+   */
+  canInteractRamenBreaker(): boolean {
+    return !this.state.flags.ramenBreakerFixed;
+  }
+
+  canInteractStreetBox(): boolean {
+    return !this.state.flags.streetLampsRestored;
+  }
+
+  canInteractBookshopDrop(): boolean {
+    return (
+      !this.state.flags.bookshopThermosDelivered &&
+      (this.state.carrying === 'ramen_thermos' || this.state.flags.ticket0314Found)
+    );
+  }
+
+  canInteractSkywalkCapsule(): boolean {
+    return (
+      !this.state.flags.skywalkCapsuleFound &&
+      (this.state.flags.noraTapePlayed || this.state.questStatus.q3_glass_chime === 'active')
+    );
+  }
+
+  canInteractSubstationHatch(): boolean {
+    return true;
+  }
+
+  canInteractAstrolabeHub(): boolean {
+    return !this.state.flags.cityRelit && this.state.flags.coreRecovered && this.state.questStep.q5_relight >= 1;
+  }
+
+  canInteractUmbrellaBusStop(): boolean {
+    return (
+      !this.state.flags.umbrellaDelivered &&
+      (this.state.carrying === 'spare_umbrella' ||
+        this.state.flags.umbrellaPickedUp ||
+        this.hasItem('item_spare_umbrella'))
+    );
   }
 
   getActiveObjective(): { questId: QuestId; questTitle: string; label: string; scene: ActiveScene; pos: [number, number, number] } | null {

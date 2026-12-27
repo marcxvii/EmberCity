@@ -16,6 +16,9 @@ export class DistrictAudio {
   private cafeGain: GainNode | null = null;
   private windGain: GainNode | null = null;
   private bellBuf: AudioBuffer | null = null;
+  private chimeBuf: AudioBuffer | null = null;
+  private masterVolume = 0.85;
+  private musicVolume = 0.72;
   private bellTimer: number | null = null;
   private cafeTimer: number | null = null;
   private chordIdx = 0;
@@ -135,12 +138,14 @@ export class DistrictAudio {
     };
     this.cafeTimer = window.setInterval(playCafeChord, 4200);
 
-    // 5. Real CC0 night wind & distant cathedral bell recordings
-    const [windBuf, bellBuf] = await Promise.all([
+    // 5. Real CC0 night wind, distant cathedral bell & full St. Nicholas Cathedral chime recordings!
+    const [windBuf, bellBuf, chimeBuf] = await Promise.all([
       this.loadUrl('/audio/ambience_wind_night.ogg'),
       this.loadUrl('/audio/bell_downs.ogg'),
+      this.loadUrl('/audio/bell_cathedral_chime.ogg'),
     ]);
     this.bellBuf = bellBuf;
+    this.chimeBuf = chimeBuf;
     if (windBuf) {
       const wSrc = this.ctx.createBufferSource();
       wSrc.buffer = windBuf;
@@ -189,16 +194,23 @@ export class DistrictAudio {
     return buf;
   }
 
+  setVolumes(master: number, music: number): void {
+    this.masterVolume = Math.max(0, Math.min(1, master));
+    this.musicVolume = Math.max(0, Math.min(1, music));
+    if (!this.initialized || !this.ctx || !this.masterGain) return;
+    this.masterGain.gain.setTargetAtTime(this.active && this.enabled ? 0.72 * this.masterVolume : 0.0, this.ctx.currentTime, 0.15);
+  }
+
   setActive(active: boolean): void {
     this.active = active;
     if (!this.initialized || !this.ctx || !this.masterGain) return;
-    this.masterGain.gain.setTargetAtTime(active && this.enabled ? 0.72 : 0.0, this.ctx.currentTime, 0.65);
+    this.masterGain.gain.setTargetAtTime(active && this.enabled ? 0.72 * this.masterVolume : 0.0, this.ctx.currentTime, 0.65);
   }
 
   setEnabled(on: boolean): void {
     this.enabled = on;
     if (!this.initialized || !this.ctx || !this.masterGain) return;
-    this.masterGain.gain.setTargetAtTime(this.active && on ? 0.72 : 0.0, this.ctx.currentTime, 0.4);
+    this.masterGain.gain.setTargetAtTime(this.active && on ? 0.72 * this.masterVolume : 0.0, this.ctx.currentTime, 0.4);
   }
 
   isEnabled(): boolean {
@@ -234,7 +246,7 @@ export class DistrictAudio {
     this.rainFilter?.frequency.setTargetAtTime(rainCutoff, t, 0.35);
     this.rainGain?.gain.setTargetAtTime(rainVol, t, 0.35);
     this.trafficGain?.gain.setTargetAtTime(trVol, t, 0.35);
-    this.cafeGain?.gain.setTargetAtTime(cafeVol, t, 0.45);
+    this.cafeGain?.gain.setTargetAtTime(cafeVol * this.musicVolume, t, 0.45);
     this.windGain?.gain.setTargetAtTime(windVol, t, 0.45);
   }
 
@@ -282,6 +294,139 @@ export class DistrictAudio {
     s.connect(g);
     g.connect(this.masterGain);
     s.start();
+  }
+
+  playBreakerSpark(): void {
+    if (!this.initialized || !this.ctx || !this.masterGain || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const len = Math.floor(this.ctx.sampleRate * 0.16);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4);
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = 2800; bp.Q.value = 1.6;
+    const g = this.ctx.createGain(); g.gain.value = 0.16;
+    src.connect(bp); bp.connect(g); g.connect(this.masterGain);
+    src.start(now);
+  }
+
+  playPowerRestore(): void {
+    if (!this.initialized || !this.ctx || !this.masterGain || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    // Satisfying rising low transformer hum + warm relay lock chime!
+    const osc = this.ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(64, now);
+    osc.frequency.exponentialRampToValueAtTime(142, now + 0.72);
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 420;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.14, now + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.95);
+    osc.connect(lp); lp.connect(g); g.connect(this.masterGain);
+    osc.start(now); osc.stop(now + 1.0);
+    window.setTimeout(() => this.playChime(), 360);
+  }
+
+  /** Nora's cafe cassette reveal: quiet relay test motif (D-A-E-D) echoed by faint distant chime! */
+  playTapeClue(): void {
+    if (!this.initialized || !this.ctx || !this.masterGain || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const motif = [293.66, 440.0, 329.63, 293.66];
+    motif.forEach((freq, i) => {
+      const st = now + 0.35 + i * 0.58;
+      const osc = this.ctx!.createOscillator();
+      osc.type = 'sine'; osc.frequency.value = freq;
+      const flt = this.ctx!.createBiquadFilter();
+      flt.type = 'bandpass'; flt.frequency.value = 1050; flt.Q.value = 0.9;
+      const g = this.ctx!.createGain();
+      g.gain.setValueAtTime(0.0001, st);
+      g.gain.linearRampToValueAtTime(0.095, st + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, st + 0.95);
+      osc.connect(flt); flt.connect(g); g.connect(this.masterGain!);
+      osc.start(st); osc.stop(st + 1.0);
+    });
+    if (this.chimeBuf) {
+      window.setTimeout(() => {
+        if (!this.ctx || !this.chimeBuf || !this.masterGain) return;
+        const s = this.ctx.createBufferSource();
+        s.buffer = this.chimeBuf;
+        const flt = this.ctx.createBiquadFilter();
+        flt.type = 'lowpass'; flt.frequency.value = 980;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+        g.gain.linearRampToValueAtTime(0.11, this.ctx.currentTime + 0.8);
+        g.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 7.5);
+        s.connect(flt); flt.connect(g); g.connect(this.masterGain);
+        s.start();
+        s.stop(this.ctx.currentTime + 8.0);
+      }, 2500);
+    }
+  }
+
+  /** Unforgettable Skywalk climax: 4-note reply signal -> pause -> real Cathedral bell chime + warm low swell! */
+  playSkywalkClimax(): void {
+    if (!this.initialized || !this.ctx || !this.masterGain || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    [293.66, 440.0, 329.63, 293.66].forEach((freq, i) => {
+      const st = now + i * 0.42;
+      const osc = this.ctx!.createOscillator();
+      osc.type = 'triangle'; osc.frequency.value = freq;
+      const g = this.ctx!.createGain();
+      g.gain.setValueAtTime(0.0001, st);
+      g.gain.linearRampToValueAtTime(0.11, st + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, st + 0.85);
+      osc.connect(g); g.connect(this.masterGain!);
+      osc.start(st); osc.stop(st + 0.9);
+    });
+    // Real St. Nicholas Cathedral bells rolling back across the rainy night sky!
+    window.setTimeout(() => {
+      if (!this.ctx || !this.masterGain) return;
+      const buf = this.chimeBuf || this.bellBuf;
+      if (buf) {
+        const s = this.ctx.createBufferSource();
+        s.buffer = buf;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.001, this.ctx.currentTime);
+        g.gain.linearRampToValueAtTime(0.32, this.ctx.currentTime + 0.6);
+        g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 11.5);
+        s.connect(g); g.connect(this.masterGain);
+        s.start();
+        s.stop(this.ctx.currentTime + 12.0);
+      }
+      // Subtle warm D-major chord bloom behind the bells
+      const t0 = this.ctx.currentTime;
+      [146.83, 220.0, 293.66, 369.99].forEach((f) => {
+        const o = this.ctx!.createOscillator();
+        o.type = 'sine'; o.frequency.value = f;
+        const g = this.ctx!.createGain();
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(0.045, t0 + 1.8);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 8.5);
+        o.connect(g); g.connect(this.masterGain!);
+        o.start(t0); o.stop(t0 + 9.0);
+      });
+    }, 2100);
+  }
+
+  playDialogueVoice(npcId?: string): void {
+    if (!this.initialized || !this.ctx || !this.masterGain || !this.enabled) return;
+    const base = npcId === 'master_lin' ? 148 : npcId === 'mechanic_kai' ? 196 : npcId === 'barista_nora' ? 292 : 244;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(base + (Math.random() - 0.5) * 28, now);
+    const flt = this.ctx.createBiquadFilter();
+    flt.type = 'lowpass'; flt.frequency.value = base * 3.1;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.022, now + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+    osc.connect(flt); flt.connect(g); g.connect(this.masterGain);
+    osc.start(now); osc.stop(now + 0.06);
   }
 
   dispose(): void {

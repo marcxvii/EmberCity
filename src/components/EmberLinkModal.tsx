@@ -58,8 +58,8 @@ export function EmberLinkModal({ save, onClose, onMarkRead, onFocusQuest, onBuyU
         {/* Device Header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 22px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
           <div>
-            <div style={{ fontSize: 10, letterSpacing: '0.28em', color: 'rgba(242, 200, 130, 0.72)' }}>EMBERLINK · PERSONAL TERMINAL</div>
-            <div style={{ fontSize: 18, fontWeight: 400, letterSpacing: '0.1em', marginTop: 2 }}>星火终端</div>
+            <div style={{ fontSize: 11.5, letterSpacing: '0.24em', color: 'rgba(242, 200, 130, 0.78)' }}>EMBERLINK · PERSONAL TERMINAL</div>
+            <div style={{ fontSize: 20, fontWeight: 500, letterSpacing: '0.08em', marginTop: 2 }}>星火终端</div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
             <div style={{ textAlign: 'right' }}>
@@ -92,8 +92,8 @@ export function EmberLinkModal({ save, onClose, onMarkRead, onFocusQuest, onBuyU
                 borderRadius: 999,
                 border: tab === key ? '1px solid rgba(244,202,140,0.45)' : '1px solid transparent',
                 background: tab === key ? 'rgba(244,202,140,0.16)' : 'transparent',
-                color: tab === key ? '#ffe8c2' : 'rgba(220,224,235,0.68)',
-                fontSize: 12,
+                color: tab === key ? '#ffe8c2' : 'rgba(220,224,235,0.78)',
+                fontSize: 13.5,
                 cursor: 'pointer',
               }}
             >
@@ -131,19 +131,19 @@ export function EmberLinkModal({ save, onClose, onMarkRead, onFocusQuest, onBuyU
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ fontSize: 10, letterSpacing: '0.16em', padding: '2px 8px', borderRadius: 99, background: def.main ? 'rgba(244,202,140,0.18)' : 'rgba(110,224,218,0.16)', color: def.main ? '#f6d08f' : '#8ee8e2' }}>
+                    <span style={{ fontSize: 11.5, letterSpacing: '0.12em', padding: '2px 9px', borderRadius: 99, background: def.main ? 'rgba(244,202,140,0.18)' : 'rgba(110,224,218,0.16)', color: def.main ? '#f6d08f' : '#8ee8e2' }}>
                       {def.main ? '主线' : '支线'}
                     </span>
-                    <span style={{ fontSize: 15, fontWeight: 500 }}>{def.title}</span>
+                    <span style={{ fontSize: 16, fontWeight: 500 }}>{def.title}</span>
                   </div>
-                  <span style={{ fontSize: 12, color: st === 'completed' ? '#82dfb4' : '#f4cf8e' }}>
+                  <span style={{ fontSize: 13.5, color: st === 'completed' ? '#82dfb4' : '#f4cf8e' }}>
                     {st === 'completed' ? '已完成' : def.rewardCredits > 0 ? `+¥${def.rewardCredits}` : '章节尾声'}
                   </span>
                 </div>
-                <div style={{ fontSize: 12, color: 'rgba(220,226,238,0.72)', marginTop: 6 }}>{def.summary}</div>
+                <div style={{ fontSize: 13.5, lineHeight: 1.6, color: 'rgba(228,232,242,0.82)', marginTop: 6 }}>{def.summary}</div>
                 {st === 'active' && (
-                  <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#ffe3b2' }}>
-                    <MapPin size={12} />
+                  <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 6, fontSize: 13.5, color: '#ffe3b2' }}>
+                    <MapPin size={13} />
                     <span>当前目标：{obj.label}</span>
                   </div>
                 )}
@@ -171,16 +171,16 @@ export function EmberLinkModal({ save, onClose, onMarkRead, onFocusQuest, onBuyU
                 </div>
                 <span style={{ fontSize: 11, color: 'rgba(220,224,235,0.48)' }}>{msg.time}</span>
               </div>
-              <div style={{ fontSize: 14, fontWeight: 500, marginTop: 6 }}>{msg.title}</div>
-              <div style={{ fontSize: 13, lineHeight: 1.65, color: 'rgba(235,230,222,0.82)', marginTop: 4 }}>{msg.body}</div>
+              <div style={{ fontSize: 15.5, fontWeight: 500, marginTop: 6 }}>{msg.title}</div>
+              <div style={{ fontSize: 14.5, lineHeight: 1.7, color: 'rgba(240,234,226,0.9)', marginTop: 5 }}>{msg.body}</div>
             </div>
           ))}
 
           {tab === 'news' && visibleNews.map((n) => (
             <div key={n.id} style={{ padding: '15px 18px', borderRadius: 14, border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.03)' }}>
               <span style={{ fontSize: 10, letterSpacing: '0.16em', color: '#7ce2dc' }}>{n.tag}</span>
-              <div style={{ fontSize: 15, fontWeight: 500, marginTop: 5 }}>{n.title}</div>
-              <div style={{ fontSize: 13, lineHeight: 1.68, color: 'rgba(228,224,218,0.78)', marginTop: 6 }}>{n.body}</div>
+              <div style={{ fontSize: 16, fontWeight: 500, marginTop: 5 }}>{n.title}</div>
+              <div style={{ fontSize: 14, lineHeight: 1.72, color: 'rgba(234,228,220,0.86)', marginTop: 6 }}>{n.body}</div>
             </div>
           ))}
 

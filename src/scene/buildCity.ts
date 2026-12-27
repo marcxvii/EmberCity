@@ -6,6 +6,7 @@ import {
 } from '../materials/tslShaders';
 import { createSkySignTexture, createSoftGlowTexture } from './artTextures';
 import { PALETTE } from './constants';
+import { batchGroupByMaterial } from '../district/districtProps';
 
 export interface CityHandles {
   group: THREE.Group;
@@ -70,6 +71,9 @@ export function buildCity(): CityHandles {
   const matStripRose = new THREE.MeshBasicNodeMaterial({
     color: new THREE.Color(PALETTE.cityAccentRose).multiplyScalar(1.45),
   });
+
+  const staticCityBag = new THREE.Group();
+  staticCityBag.name = 'StaticCityTowers';
 
   // Subtle vertical light fin + horizontal sculpted pilasters on hero towers
   function addSteppedTower(
@@ -148,7 +152,7 @@ export function buildCity(): CityHandles {
       tGroup.add(crown);
     }
 
-    group.add(tGroup);
+    staticCityBag.add(tGroup);
   }
 
   // Keep a poetic CENTRAL VISTA CORRIDOR clear around X = -12..+22 so the distant Gothic Cathedral stands majestically framed!
@@ -225,11 +229,16 @@ export function buildCity(): CityHandles {
   for (const b of bridgeSpecs) {
     const deck = new THREE.Mesh(new THREE.BoxGeometry(b.span, 1.35, 3.8), b.mat);
     deck.position.set(0, b.y, b.z);
-    group.add(deck);
+    staticCityBag.add(deck);
     const rail = new THREE.Mesh(new THREE.BoxGeometry(b.span, 0.28, 0.22), b.strip);
     rail.position.set(0, b.y + 0.82, b.z + 1.9);
-    group.add(rail);
+    staticCityBag.add(rail);
   }
+
+  // Merge ~600+ static tower/cap/fin/bridge meshes down into ~7 draw calls!
+  const batchedCity = batchGroupByMaterial(staticCityBag, false);
+  batchedCity.traverse((o) => { (o as THREE.Mesh).receiveShadow = false; });
+  group.add(batchedCity);
 
   // ===== 4. RESTRAINED ARCHITECTURAL SKY-SIGNS (Minimalist poetic neon!) =====
   const signConfigs = [

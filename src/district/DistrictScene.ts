@@ -50,6 +50,7 @@ import { DistrictNPCManager } from './DistrictNPCs';
 import { DistrictTraffic } from './DistrictTraffic';
 import { DistrictAudio } from './DistrictAudio';
 import { DISTRICT_PRESETS, type DistrictPreset } from './districtConstants';
+import { computeDistrictRoute } from '../data/mapData';
 import type { CollectibleId, NPCId, WorldFlags } from '../game/types';
 
 export interface DistrictSeatMeta {
@@ -110,6 +111,7 @@ export interface DistrictInteractionState {
   nearSubstationHatch: boolean;
   nearAstrolabeHub: boolean;
   nearCollectible: CollectibleId | null;
+  nearSatchel: boolean;
 }
 
 function loadTex(loader: THREE.TextureLoader, url: string, rx = 1, ry = 1, srgb = true): THREE.Texture {
@@ -160,13 +162,26 @@ export class DistrictScene {
   private bottleColGroup: THREE.Group | null = null;
   private bookshopDropGroup: THREE.Group | null = null;
   private restoredBeaconPillar: THREE.Mesh | null = null;
+  private cathedralPulseTimer = -1;
+  private cathedralGlowMats: THREE.MeshBasicNodeMaterial[] = [];
+  private cathedralBaseColors: number[] = [];
+  private moonLight: THREE.DirectionalLight | null = null;
   private streetLightsIntensity = 0.72;
   private relitWave = 0;
+  private benchSatchelGroup: THREE.Group | null = null;
+  private satchelGlowMat: THREE.MeshBasicNodeMaterial | null = null;
+  private breakerSparkLight: THREE.PointLight | null = null;
+  private workshopDoorMat: THREE.MeshBasicNodeMaterial | null = null;
+  private cafeDoorMat: THREE.MeshBasicNodeMaterial | null = null;
+  private guideChevrons: THREE.Mesh[] = [];
+  private guideChevronMat: THREE.MeshBasicNodeMaterial | null = null;
+  private guideRouteTarget: { x: number; z: number } | null = null;
+  private guideUpdateTimer = 0;
 
   public async load(onProgress?: (label: string, pct: number) => void): Promise<void> {
     if (this.loaded) return;
 
-    onProgress?.('正在读取潮汐街区规划数据…', 10);
+    onProgress?.('正在读取潮汐街区规划数据…', 6);
     const metaRes = await fetch('/models/district_meta.json');
     this.meta = (await metaRes.json()) as DistrictMeta;
 
@@ -176,18 +191,86 @@ export class DistrictScene {
 
     this.scene.add(new THREE.Mesh(new THREE.SphereGeometry(420, 36, 24), createDistrictSkyDomeMaterial()));
 
-    onProgress?.('加载四大建筑语言街区与五家主题商铺…', 26);
+    // Overlap ALL independent loading tasks in parallel with honest live progress tracking!
     const gltfLoader = new GLTFLoader();
     const texLoader = new THREE.TextureLoader();
 
-    const [groundGltf, bldgGltf, intGltf, propGltf, skyGltf, cathGltf] = await Promise.all([
+    const stages = [
+      { id: 'core', label: '街区建筑与商铺模型', done: false },
+      { id: 'traffic', label: '概念车与交通系统', done: false },
+      { id: 'trees', label: '街区树木与植被', done: false },
+      { id: 'props', label: '商铺陈设与小巷道具', done: false },
+      { id: 'npcs', label: '24 位市民骨骼与动画', done: false },
+      { id: 'physics', label: 'Rapier 街区物理碰撞', done: false },
+    ];
+    let propDone = 0;
+    let propTotal = 1;
+    const report = (hint?: string) => {
+      const finished = stages.filter((s) => s.done).length;
+      const frac = (finished + (stages[3].done ? 0 : Math.min(0.95, propDone / Math.max(1, propTotal)))) / stages.length;
+      const pct = Math.min(90, Math.round(10 + frac * 78));
+      const pending = stages.filter((s) => !s.done).map((s) => s.label);
+      const label = hint
+        ? `${hint}（${finished}/${stages.length} 阶段）`
+        : pending.length > 0
+          ? `并行加载中：${pending[0]}（${finished}/${stages.length} 阶段）`
+          : '正在装配街区场景…';
+      onProgress?.(label, pct);
+    };
+    report('并行加载街区核心资产、交通、道具与市民');
+
+    const corePromise = Promise.all([
       gltfLoader.loadAsync('/models/district_ground.glb'),
       gltfLoader.loadAsync('/models/district_buildings.glb'),
       gltfLoader.loadAsync('/models/district_interiors.glb'),
       gltfLoader.loadAsync('/models/district_props.glb'),
       gltfLoader.loadAsync('/models/district_skyline.glb'),
       gltfLoader.loadAsync('/models/gothic_cathedral.glb'),
+    ]).then((res) => {
+      stages[0].done = true;
+      report();
+      return res;
+    });
+
+    const trafficPromise = this.traffic.load(gltfLoader).then(() => {
+      stages[1].done = true;
+      report();
+    });
+
+    const treesPromise = this.loadHeroTrees(gltfLoader, texLoader).then(() => {
+      stages[2].done = true;
+      report();
+    });
+
+    const propsPromise = this.loadCuratedProps(gltfLoader, texLoader, (d, t) => {
+      propDone = d;
+      propTotal = t;
+      report(`加载街区道具 ${d}/${t}`);
+    }).then(() => {
+      stages[3].done = true;
+      report();
+    });
+
+    const npcsPromise = this.npcs.load(gltfLoader).then(() => {
+      stages[4].done = true;
+      report();
+    });
+
+    const physicsPromise = this.physics.init(this.meta.spawnFromApartment, this.meta.colliders).then(() => {
+      stages[5].done = true;
+      report();
+    });
+
+    const [[groundGltf, bldgGltf, intGltf, propGltf, skyGltf, cathGltf]] = await Promise.all([
+      corePromise,
+      trafficPromise,
+      treesPromise,
+      propsPromise,
+      npcsPromise,
+      physicsPromise,
     ]);
+
+    onProgress?.('装配材质、招牌、光影与导航指示…', 91);
 
     const matLib = this.createMaterialLibrary(texLoader);
     for (const root of [groundGltf.scene, bldgGltf.scene, intGltf.scene, propGltf.scene, skyGltf.scene]) {
@@ -202,38 +285,29 @@ export class DistrictScene {
 
     this.scene.add(groundGltf.scene, bldgGltf.scene, intGltf.scene, propGltf.scene, skyGltf.scene);
 
-    // Distant Monumental Cathedral Silhouette rising solidly out of Cathedral Plaza!
+    // Distant Monumental Cathedral Silhouette rising solidly out of Cathedral Plaza (batched for 1440p spawn FPS!)
     this.upgradeCathedralVista(cathGltf.scene);
-    cathGltf.scene.position.set(0.0, -0.45, -138.0);
-    this.scene.add(cathGltf.scene);
+    const cathBatched = batchGroupByMaterial(cathGltf.scene, false);
+    cathBatched.position.set(0.0, -0.45, -138.0);
+    this.scene.add(cathBatched);
     this.addCathedralVolumetricVeil();
 
-    onProgress?.('加载近未来流线概念车与动态交通…', 44);
-    await this.traffic.load(gltfLoader);
     this.scene.add(this.traffic.group);
 
-    onProgress?.('点亮霓虹招牌、蒸汽与诗意光束…', 54);
     this.addSignsAndBillboards();
     this.addHeroStorytellingDetails();
     this.addChapter1WorldNodes();
+    this.addEntranceGuidesAndChevrons();
     this.addParkedVehicles();
     this.addKineticSculpture();
     this.addSteamPlumes();
     this.addDynamicRain();
     this.setupLighting();
 
-    onProgress?.('布置枝叶树木、棕榈与 CC0 精选商铺/小巷道具…', 68);
-    await this.loadCuratedProps(gltfLoader, texLoader);
-
-    onProgress?.('唤醒平滑法线 24 位市民生态…', 82);
-    await this.npcs.load(gltfLoader);
     this.scene.add(this.npcs.group);
 
-    onProgress?.('构建潮汐街区 Rapier 物理碰撞…', 94);
-    await this.physics.init(this.meta.spawnFromApartment, this.meta.colliders);
-
     this.loaded = true;
-    onProgress?.('潮汐街区准备就绪', 100);
+    onProgress?.('街区装配完成，准备编译着色器…', 93);
   }
 
   private createMaterialLibrary(loader: THREE.TextureLoader): Record<string, THREE.Material> {
@@ -337,6 +411,12 @@ export class DistrictScene {
   }
 
   private upgradeCathedralVista(root: THREE.Object3D): void {
+    const roseMat = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0xfad08c).multiplyScalar(2.3), fog: false });
+    const glowMat = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0xffdfa6).multiplyScalar(1.6), fog: false });
+    const roofMat = new THREE.MeshStandardNodeMaterial({ color: 0x243452, emissive: 0x0b1224, emissiveIntensity: 0.16, roughness: 0.78 });
+    const stoneMat = new THREE.MeshStandardNodeMaterial({ color: 0xc6b69e, emissive: 0x3b3024, emissiveIntensity: 0.26, roughness: 0.78 });
+    this.cathedralGlowMats = [roseMat, glowMat];
+    this.cathedralBaseColors = [0xfad08c, 0xffdfa6];
     root.traverse((obj) => {
       const m = obj as THREE.Mesh;
       if (!m.isMesh) return;
@@ -344,13 +424,13 @@ export class DistrictScene {
       m.receiveShadow = false;
       const mn = (m.material as THREE.MeshStandardMaterial)?.name || '';
       if (mn.includes('GlassRose') || mn.includes('RoseGlow')) {
-        m.material = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0xfad08c).multiplyScalar(2.3), fog: false });
+        m.material = roseMat;
       } else if (mn.includes('Glow') || mn.includes('GlassWarm') || mn.includes('GlassApse')) {
-        m.material = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0xffdfa6).multiplyScalar(1.6), fog: false });
+        m.material = glowMat;
       } else if (mn.includes('RoofSlate')) {
-        m.material = new THREE.MeshStandardNodeMaterial({ color: 0x243452, emissive: 0x0b1224, emissiveIntensity: 0.16, roughness: 0.78 });
+        m.material = roofMat;
       } else {
-        m.material = new THREE.MeshStandardNodeMaterial({ color: 0xc6b69e, emissive: 0x3b3024, emissiveIntensity: 0.26, roughness: 0.78 });
+        m.material = stoneMat;
       }
     });
   }
@@ -483,24 +563,31 @@ export class DistrictScene {
       detailBag.add(dial);
     }
 
-    // 2. Hero Ramen Pavilion Crisp Fabric Noren Banners + Cauldrons & Filled Bowls + Ramen Posters!
+    // 2. Hero Ramen Pavilion Crisp Fabric Noren Banners + Cauldrons & Filled Bowls + Stone Base Curb!
     ['潮', '汐', '深', '夜', '麺'].forEach((ch, idx) => {
       const tex = createRamenNorenTexture(ch);
       const panel = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.84, 0.72),
-        new THREE.MeshStandardNodeMaterial({ map: tex, roughness: 0.92, side: THREE.DoubleSide }),
+        new THREE.PlaneGeometry(0.84, 0.70),
+        new THREE.MeshStandardNodeMaterial({ map: tex, roughness: 0.94, side: THREE.DoubleSide }),
       );
-      panel.position.set(-7.52, 2.50, 18.2 - idx * 1.0);
+      panel.position.set(-7.52, 2.54, 18.2 - idx * 1.0);
       panel.rotation.y = Math.PI * 0.5;
       this.scene.add(panel);
     });
+    // Dark damp stone trim curb grounding the ramen stools (eliminates bright bare grey slab!)
+    const ramenCurb = new THREE.Mesh(
+      new THREE.BoxGeometry(2.15, 0.14, 5.95),
+      new THREE.MeshStandardNodeMaterial({ color: 0x282e3a, roughness: 0.74 }),
+    );
+    ramenCurb.position.set(-7.62, 0.10, 16.2);
+    detailBag.add(ramenCurb);
     const ramenProps = buildRamenCounterProps();
     ramenProps.position.set(-8.25, 1.315, 16.2);
     detailBag.add(ramenProps);
     addArt(createAlleyPosterTexture('浓汤拉面', '#ffd088', '#2a1816'), 0.88, 1.24, [-7.95, 1.65, 18.96], Math.PI);
     addArt(createAlleyPosterTexture('深夜食堂', '#f4a288', '#1e1620'), 0.88, 1.24, [-7.95, 1.65, 13.44], 0.0);
 
-    // 3. Repair Station ("余烬工坊") Diagnostic Screen + Sleek Courier Scooter + Pegboard + Drums
+    // 3. Repair Station ("余烬工坊") — Grounded lived-in workshop clutter + Sister's satchel on counter!
     const diagPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(0.84, 0.58),
       new THREE.MeshBasicNodeMaterial({ map: createRepairDiagnosticTexture(), toneMapped: false }),
@@ -513,13 +600,38 @@ export class DistrictScene {
     );
     diagBacking.position.set(20.38, 1.56, 22.2);
     this.scene.add(diagBacking, diagPlane);
+    // Warm oak fascia slats across front of workshop bench (breaks up blank black slab!)
+    const benchWoodMat = new THREE.MeshStandardNodeMaterial({ color: 0x4b3324, roughness: 0.72 });
+    const benchTrimMat = new THREE.MeshStandardNodeMaterial({ color: 0x2a313e, roughness: 0.55, metalness: 0.5 });
+    for (let bz = 20.8; bz <= 28.2; bz += 0.92) {
+      const slat = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.04, 0.82), benchWoodMat);
+      slat.position.set(19.59, 0.66, bz);
+      detailBag.add(slat);
+    }
+    const benchLip = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, 7.9), benchTrimMat);
+    benchLip.position.set(19.58, 1.18, 24.5);
+    detailBag.add(benchLip);
+    // Sister's weathered waterproof satchel + cracked brass parcel resting on Kai's bench before pickup!
+    const satchelGrp = new THREE.Group();
+    satchelGrp.position.set(19.9, 1.24, 24.85);
+    const bagBody = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.42), new THREE.MeshStandardNodeMaterial({ color: 0x6c4c34, roughness: 0.86 }));
+    bagBody.position.y = 0.11;
+    const bagStrap = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.04, 0.09), new THREE.MeshStandardNodeMaterial({ color: 0xc89a56, roughness: 0.35, metalness: 0.72 }));
+    bagStrap.position.y = 0.21;
+    this.satchelGlowMat = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0xffbe66).multiplyScalar(1.8), transparent: true, opacity: 0.72 });
+    const sealRing = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.016, 8, 24), this.satchelGlowMat);
+    sealRing.rotation.x = Math.PI * 0.5;
+    sealRing.position.y = 0.03;
+    satchelGrp.add(bagBody, bagStrap, sealRing);
+    this.benchSatchelGroup = satchelGrp;
+    this.scene.add(satchelGrp);
     const bike = buildDeliveryScooter();
     bike.position.set(14.0, 0.19, 24.4);
     bike.rotation.y = 0.36;
     detailBag.add(bike);
     const pegPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(6.6, 1.76),
-      new THREE.MeshStandardNodeMaterial({ map: createToolPegboardTexture(), roughness: 0.78 }),
+      new THREE.MeshStandardNodeMaterial({ map: createToolPegboardTexture(), roughness: 0.82 }),
     );
     pegPlane.position.set(22.34, 2.35, 24.5);
     pegPlane.rotation.y = -Math.PI * 0.5;
@@ -554,14 +666,16 @@ export class DistrictScene {
     addArt(createAlleyPosterTexture('静雨黑胶', '#f4a2b4', '#221524'), 1.1, 1.1, [-16.0, 2.3, -13.0], Math.PI * 0.5);
     addArt(createArtworkMoonrise(), 1.6, 1.1, [-16.0, 2.3, -16.2], Math.PI * 0.5);
     addArt(createArtworkDesertBeacon(), 1.1, 1.35, [-16.0, 2.3, -19.2], Math.PI * 0.5);
-    // Pack ALL 4 bookshelves densely with warm colorful hardcover book stacks & vinyl sleeves!
-    const bkCols = [0x8c3a32, 0x3b6276, 0xc89852, 0x466b4e, 0x705478, 0xd4cbb8, 0xa8603c];
+    // Pack ALL 4 bookshelves densely with shared material palette (7 draw calls instead of 128!)
+    const bkMats = [0x8c3a32, 0x3b6276, 0xc89852, 0x466b4e, 0x705478, 0xd4cbb8, 0xa8603c].map(
+      (col) => new THREE.MeshStandardNodeMaterial({ color: col, roughness: 0.78 }),
+    );
     for (const sz_shelf of [-9.2, -11.4, -17.6, -19.8]) {
       for (const sy_row of [0.58, 0.98, 1.38, 1.78]) {
         for (let bi = 0; bi < 8; bi++) {
           const bw = 0.09 + ((bi * 7 + Math.abs(Math.round(sz_shelf))) % 3) * 0.025;
           const bh = 0.24 + ((bi * 5) % 4) * 0.024;
-          const matB = new THREE.MeshStandardNodeMaterial({ color: bkCols[(bi + Math.abs(Math.round(sz_shelf * 2)) + Math.round(sy_row * 5)) % bkCols.length], roughness: 0.78 });
+          const matB = bkMats[(bi + Math.abs(Math.round(sz_shelf * 2)) + Math.round(sy_row * 5)) % bkMats.length];
           const bMesh = new THREE.Mesh(new THREE.BoxGeometry(0.24, bh, bw), matB);
           bMesh.position.set(-16.12, sy_row + bh * 0.5, sz_shelf - 0.52 + bi * 0.145);
           detailBag.add(bMesh);
@@ -588,15 +702,38 @@ export class DistrictScene {
       this.scene.add(bn);
     }
 
-    // 7. Ember Cafe Interior Enrichment
+    // 7. Ember Cafe Interior Enrichment (rich indigo-terracotta rug, filled shelves, framed brick-wall art & cassette deck!)
     addArt(createArtworkMoonrise(), 1.9, 1.25, [-19.98, 2.38, 6.2], Math.PI * 0.5);
     addArt(createArtworkDesertBeacon(), 1.15, 1.45, [-15.8, 2.38, 11.42], Math.PI);
     addArt(createArtworkIndigoTemple(), 1.55, 1.05, [-12.2, 2.38, 11.42], Math.PI);
+    // Break up the bare north brick wall inside Ember Cafe (`ch1_05_npc_cafe.png`!)
+    addArt(createArtworkDesertBeacon(), 1.05, 1.32, [-14.2, 2.32, -1.62], 0.0);
+    addArt(createArtworkMoonrise(), 1.52, 1.02, [-11.8, 2.32, -1.62], 0.0);
+    // Populate Ember Cafe back shelves with books, ceramics & coffee jars using shared palette!
+    for (const cy of [1.80, 2.40]) {
+      for (let ci = 0; ci < 9; ci++) {
+        const bw = 0.08 + (ci % 3) * 0.024;
+        const bh = 0.24 + (ci % 4) * 0.025;
+        const bm = new THREE.Mesh(new THREE.BoxGeometry(0.22, bh, bw), bkMats[(ci + Math.round(cy * 3)) % bkMats.length]);
+        bm.position.set(-19.65, cy + bh * 0.5, 5.2 + ci * 0.16);
+        detailBag.add(bm);
+      }
+    }
+    // Nora's analog cassette / acetate deck right beside her on the cafe bar!
+    const deckBase = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.09, 0.48), new THREE.MeshStandardNodeMaterial({ color: 0x1c202a, roughness: 0.42, metalness: 0.55 }));
+    deckBase.position.set(-16.15, 1.295, 6.2);
+    const reelMat = new THREE.MeshStandardNodeMaterial({ color: 0xc99c58, roughness: 0.30, metalness: 0.85 });
+    for (const rz of [6.08, 6.32]) {
+      const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.022, 16), reelMat);
+      reel.position.set(-16.15, 1.352, rz);
+      detailBag.add(reel);
+    }
+    detailBag.add(deckBase);
     const cafeRug = new THREE.Mesh(
-      new THREE.BoxGeometry(3.6, 0.02, 8.2),
-      new THREE.MeshStandardNodeMaterial({ map: createRugTexture('bedroom'), roughness: 0.96 }),
+      new THREE.BoxGeometry(3.8, 0.02, 8.6),
+      new THREE.MeshStandardNodeMaterial({ map: createRugTexture('cafe'), roughness: 0.96 }),
     );
-    cafeRug.position.set(-11.6, 0.21, 5.2);
+    cafeRug.position.set(-11.6, 0.20, 5.2);
     this.scene.add(cafeRug);
     const espresso = buildEspressoBar();
     espresso.position.set(-16.15, 1.25, 7.6);
@@ -792,46 +929,33 @@ export class DistrictScene {
     moon.shadow.bias = -0.0012;
     moon.shadow.normalBias = 0.08;
     moon.shadow.radius = 3.0;
+    moon.shadow.autoUpdate = false;
+    moon.shadow.needsUpdate = true;
+    this.moonLight = moon;
     this.scene.add(moon);
 
     const glowTex = createSoftGlowTexture();
+    // Focused 11 hero PointLights (massive 1440p fragment speedup + richer moody shadow contrast!)
     const pools: Array<[number, number, number, number, number, number, boolean]> = [
       // Hero Ramen Pavilion warm sanctuary!
-      [-7.2, 2.75, 16.2, 0xffb054, 22.0, 16.0, true],
-      [-7.8, 4.45, 16.2, 0xffcb82, 12.0, 12.0, false],
+      [-7.2, 2.75, 16.2, 0xffb054, 24.0, 18.0, true],
       // Ember Cafe
-      [-12.6, 3.1, 6.2, 0xffbf72, 42.0, 20.0, false],
-      [-16.2, 3.0, 3.0, 0xffb562, 30.0, 15.0, false],
+      [-13.4, 3.1, 5.2, 0xffbf72, 46.0, 22.0, false],
       // Old Book & Vinyl Store ("静雨书店") warm reading glow!
-      [-11.8, 3.0, -15.0, 0xffbc78, 36.0, 18.0, false],
-      [-7.8, 3.0, -15.0, 0xffa870, 18.0, 14.0, false],
+      [-11.8, 3.0, -15.0, 0xffbc78, 40.0, 20.0, false],
       // StarTide Mart
-      [-7.6, 3.2, 34.0, 0xffe0b2, 18.0, 14.0, false],
-      [-13.4, 3.6, 34.0, 0xe8f4ff, 44.0, 18.0, false],
+      [-12.4, 3.5, 34.0, 0xffe4be, 46.0, 22.0, false],
       // Repair Bay
-      [15.8, 3.4, 24.5, 0xffc882, 50.0, 22.0, false],
-      [19.2, 2.5, 22.2, 0x56dcd6, 12.0, 10.0, false],
-      [17.5, 3.2, 19.6, 0xffcc88, 22.0, 14.0, false],
-      // East balance warmth
-      [10.2, 4.4, 38.0, 0xffc680, 24.0, 18.0, false],
-      [10.2, 4.8, 49.0, 0xffbe74, 26.0, 20.0, false],
-      // Lobby & Main St warm pools
-      [0.0, 3.8, 67.0, 0xffc982, 20.0, 16.0, false],
-      [0.0, 5.2, 42.0, 0xffb96e, 26.0, 22.0, false],
-      [0.0, 5.2, 26.0, 0xffb96e, 26.0, 22.0, false],
-      [0.0, 5.2, -4.0, 0xffb96e, 24.0, 20.0, false],
-      // Tide Alley ("汐影巷") rich amber izakaya / rose / teal mix!
-      [-24.6, 4.6, 32.0, 0xff9a4e, 30.0, 18.0, false],
-      [-24.6, 4.2, 14.5, 0xff8e4c, 32.0, 18.0, false],
-      [-24.6, 4.6, 2.0, 0x5cd8d2, 24.0, 16.0, false],
-      // Pocket Plaza & Sunken Astrolabe Plaza (golden warmth vs cool sky!)
-      [17.6, 4.2, -4.0, 0x82e6e0, 26.0, 18.0, false],
-      [-6.2, 5.8, -36.0, 0xffd59c, 28.0, 26.0, false],
-      [6.2, 5.8, -44.0, 0xffd59c, 26.0, 26.0, false],
-      [0.0, 6.2, -56.0, 0xffe0ac, 36.0, 28.0, false],
-      // East Lane warmth
-      [18.0, 4.4, 42.0, 0xffbe74, 24.0, 18.0, false],
-      [31.0, 4.4, 42.0, 0xffa860, 22.0, 18.0, false],
+      [16.2, 3.4, 24.5, 0xffc882, 54.0, 24.0, false],
+      // Main St hero warm pools (also drive street restoration state!)
+      [0.0, 5.2, 42.0, 0xffb96e, 28.0, 26.0, false],
+      [0.0, 5.2, 26.0, 0xffb96e, 28.0, 26.0, false],
+      [0.0, 5.2, -4.0, 0xffb96e, 26.0, 24.0, false],
+      // Tide Alley ("汐影巷")
+      [-24.6, 4.4, 21.0, 0xff9450, 38.0, 24.0, false],
+      [-24.6, 4.6, 2.0, 0x5cd8d2, 26.0, 18.0, false],
+      // Pocket Plaza & Sunken Astrolabe Plaza
+      [0.0, 6.2, -46.0, 0xffd89e, 46.0, 38.0, false],
     ];
     for (const [x, y, z, col, inten, dist, softSprite] of pools) {
       const p = new THREE.PointLight(col, inten, dist, 1.55);
@@ -850,12 +974,14 @@ export class DistrictScene {
       }
     }
 
+    // Keep lantern halo sprites strictly soft & clear of ramen banner face!
     this.meta.lanternPositions.slice(0, 28).forEach((pos) => {
+      if (pos[0] < -6.8 && pos[0] > -9.2 && pos[2] > 14.2 && pos[2] < 18.2 && pos[1] > 1.8 && pos[1] < 3.6) return;
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: glowTex, color: 0xffaa52, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false,
+        map: glowTex, color: 0xffaa52, transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false,
       }));
       sp.position.set(pos[0], pos[1], pos[2]);
-      sp.scale.set(1.6, 1.6, 1);
+      sp.scale.set(1.4, 1.4, 1);
       this.scene.add(sp);
     });
   }
@@ -866,48 +992,54 @@ export class DistrictScene {
       { url: '/models/trees/tree_blossom.glb', tex: '/textures/district/foliage_blossom.png', em: 0x2c1b22, items: this.meta.blossomTrees ?? [], hBase: 5.4 },
       { url: '/models/trees/tree_palm_fan.glb', tex: '/textures/district/foliage_palm_frond.png', em: 0x162b24, items: this.meta.palmTrees ?? [], hBase: 6.8 },
     ];
-    for (const cfg of foliageConfigs) {
-      if (!cfg.items.length) continue;
-      try {
-        const gltf = await loader.loadAsync(cfg.url);
-        const leafTex = texLoader.load(cfg.tex);
-        leafTex.colorSpace = THREE.SRGBColorSpace;
-        const leafMat = createBotanicalFoliageMaterial(leafTex, 0xffffff, cfg.em, 0.28);
-        const barkMat = new THREE.MeshStandardNodeMaterial({ color: 0x3b2e26, roughness: 0.90 });
+    await Promise.all(
+      foliageConfigs.map(async (cfg) => {
+        if (!cfg.items.length) return;
+        try {
+          const gltf = await loader.loadAsync(cfg.url);
+          const leafTex = texLoader.load(cfg.tex);
+          leafTex.colorSpace = THREE.SRGBColorSpace;
+          const leafMat = createBotanicalFoliageMaterial(leafTex, 0xffffff, cfg.em, 0.28);
+          const barkMat = new THREE.MeshStandardNodeMaterial({ color: 0x3b2e26, roughness: 0.90 });
 
-        cfg.items.forEach((pos, idx) => {
-          const inst = gltf.scene.clone(true);
-          inst.traverse((o) => {
-            const m = o as THREE.Mesh;
-            if (!m.isMesh) return;
-            const n = m.name.toLowerCase();
-            if (n.includes('foliage') || n.includes('frond') || n.includes('leaf')) {
-              m.material = leafMat;
-              m.castShadow = idx < 6;
-            } else {
-              m.material = barkMat;
-              m.castShadow = idx < 6;
-            }
+          const treeBag = new THREE.Group();
+          cfg.items.forEach((pos, idx) => {
+            const inst = gltf.scene.clone(true);
+            inst.traverse((o) => {
+              const m = o as THREE.Mesh;
+              if (!m.isMesh) return;
+              const n = m.name.toLowerCase();
+              if (n.includes('foliage') || n.includes('frond') || n.includes('leaf')) {
+                m.material = leafMat;
+              } else {
+                m.material = barkMat;
+              }
+            });
+            inst.updateMatrixWorld(true);
+            const box = new THREE.Box3().setFromObject(inst);
+            const sz = new THREE.Vector3();
+            box.getSize(sz);
+            const h = cfg.hBase + (idx % 3) * 0.65;
+            if (sz.y > 0.2) inst.scale.setScalar(h / sz.y);
+            inst.rotation.y = (idx * 1.9 + pos[0] * 0.35) % (Math.PI * 2);
+            inst.position.set(...pos);
+            groundObjectToY(inst, pos[1]);
+            treeBag.add(inst);
           });
-          inst.updateMatrixWorld(true);
-          const box = new THREE.Box3().setFromObject(inst);
-          const sz = new THREE.Vector3();
-          box.getSize(sz);
-          const h = cfg.hBase + (idx % 3) * 0.65;
-          if (sz.y > 0.2) inst.scale.setScalar(h / sz.y);
-          inst.rotation.y = (idx * 1.9 + pos[0] * 0.35) % (Math.PI * 2);
-          inst.position.set(...pos);
-          groundObjectToY(inst, pos[1]);
-          this.scene.add(inst);
-        });
-      } catch (err) {
-        console.warn('Hero tree skipped:', cfg.url, err);
-      }
-    }
+          // Merge all instances of this tree species down to 2 draw calls (trunk + canopy)!
+          this.scene.add(batchGroupByMaterial(treeBag, false));
+        } catch (err) {
+          console.warn('Hero tree skipped:', cfg.url, err);
+        }
+      }),
+    );
   }
 
-  private async loadCuratedProps(loader: GLTFLoader, texLoader: THREE.TextureLoader): Promise<void> {
-    await this.loadHeroTrees(loader, texLoader);
+  private async loadCuratedProps(
+    loader: GLTFLoader,
+    _texLoader: THREE.TextureLoader,
+    onItemProgress?: (done: number, total: number) => void,
+  ): Promise<void> {
 
     const specs: Array<{ url: string; items: Array<{ pos: [number, number, number]; h: number; rotY?: number }> }> = [
       // Ornate plaza lamps framing Sunken Astrolabe Plaza
@@ -990,6 +1122,34 @@ export class DistrictScene {
       {
         url: '/models/polyhaven/tire_pump/tire_pump_1k.gltf',
         items: [{ pos: [13.1, 0.18, 24.1], h: 0.68, rotY: 0.4 }],
+      },
+      // Additional workshop realism props already on disk (grounded flush, zero floating modular pieces!)
+      {
+        url: '/models/quaternius/cyberpunk_pack/Computer.glb',
+        items: [{ pos: [20.1, 1.22, 26.8], h: 0.54, rotY: -Math.PI * 0.5 }],
+      },
+      {
+        url: '/models/quaternius/cyberpunk_pack/Tank.glb',
+        items: [{ pos: [21.5, 0.18, 20.6], h: 1.48, rotY: 0.3 }],
+      },
+      {
+        url: '/models/polyhaven/wooden_crate_02/wooden_crate_02_1k.gltf',
+        items: [
+          { pos: [16.4, 0.18, 29.8], h: 0.58, rotY: 0.16 },
+          { pos: [16.4, 0.76, 29.8], h: 0.50, rotY: -0.22 },
+          { pos: [19.4, 0.18, 28.4], h: 0.60, rotY: 0.08 },
+        ],
+      },
+      {
+        url: '/models/polyhaven/wooden_bowl_01/wooden_bowl_01_1k.gltf',
+        items: [
+          { pos: [-8.6, 1.31, 15.2], h: 0.14 },
+          { pos: [-8.6, 1.31, 17.0], h: 0.14 },
+        ],
+      },
+      {
+        url: '/models/polyhaven/hanging_picture_frame_02/hanging_picture_frame_02_1k.gltf',
+        items: [{ pos: [-19.65, 2.38, 8.8], h: 0.65, rotY: Math.PI * 0.5 }],
       },
       // Old Book & Vinyl Store ("静雨书店·唱片") Shelves & Retro Boombox!
       {
@@ -1117,13 +1277,25 @@ export class DistrictScene {
     const staticPropBatch = new THREE.Group();
     const bulbMat = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0xffdfa8).multiplyScalar(2.4) });
     const bulbGeo = new THREE.SphereGeometry(0.15, 8, 8);
+
+    // Group placements by unique URL so props like potted_plant_01 are fetched & parsed ONCE!
+    const grouped = new Map<string, Array<{ pos: [number, number, number]; h: number; rotY?: number }>>();
+    for (const s of specs) {
+      const existing = grouped.get(s.url);
+      if (existing) existing.push(...s.items);
+      else grouped.set(s.url, [...s.items]);
+    }
+    const entries = [...grouped.entries()];
+    let doneCount = 0;
+    onItemProgress?.(0, entries.length);
+
     await Promise.all(
-      specs.map(async (s) => {
+      entries.map(async ([url, items]) => {
         try {
-          const gltf = await loader.loadAsync(s.url);
-          const isLamp = s.url.includes('street_lamp_0');
-          const smallIndoor = s.url.includes('tea_set') || s.url.includes('kettle') || s.url.includes('book_') || s.url.includes('vase') || s.url.includes('desk_lamp') || s.url.includes('croissant') || s.url.includes('carrot_cake') || s.url.includes('spray_paint');
-          for (const it of s.items) {
+          const gltf = await loader.loadAsync(url);
+          const isLamp = url.includes('street_lamp_0');
+          const smallIndoor = url.includes('tea_set') || url.includes('kettle') || url.includes('book_') || url.includes('vase') || url.includes('desk_lamp') || url.includes('croissant') || url.includes('carrot_cake') || url.includes('spray_paint');
+          for (const it of items) {
             const inst = gltf.scene.clone(true);
             inst.updateMatrixWorld(true);
             const box = new THREE.Box3().setFromObject(inst);
@@ -1142,7 +1314,10 @@ export class DistrictScene {
             }
           }
         } catch (err) {
-          console.warn('District prop skipped:', s.url, err);
+          console.warn('District prop skipped:', url, err);
+        } finally {
+          doneCount++;
+          onItemProgress?.(doneCount, entries.length);
         }
       }),
     );
@@ -1180,13 +1355,16 @@ export class DistrictScene {
     const steel = new THREE.MeshStandardNodeMaterial({ color: 0x222a38, roughness: 0.55, metalness: 0.65 });
     const brass = new THREE.MeshStandardNodeMaterial({ color: 0xd4a45a, roughness: 0.28, metalness: 0.86 });
 
-    // 1. Ramen Breaker Box (Q1 twist!)
+    // 1. Ramen Breaker Box (Q1 twist! Sparks visibly until fixed)
     const rbBox = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.52, 0.24), steel);
     rbBox.position.set(-7.35, 1.25, 13.6);
     this.breakerIndicatorMat = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0xff5e52).multiplyScalar(2.4) });
     const rbLed = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), this.breakerIndicatorMat);
     rbLed.position.set(-7.15, 1.38, 13.6);
-    this.scene.add(rbBox, rbLed);
+    const rbSparkPt = new THREE.PointLight(0xff6a3c, 2.8, 5.2, 1.9);
+    rbSparkPt.position.set(-7.05, 1.32, 13.6);
+    this.breakerSparkLight = rbSparkPt;
+    this.scene.add(rbBox, rbLed, rbSparkPt);
 
     // 2. Street Lamp Junction Box (Q2 restoration!)
     const sbBox = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.25, 0.42), steel);
@@ -1279,9 +1457,91 @@ export class DistrictScene {
     this.scene.add(pillar);
   }
 
+  /**
+   * Subtle atmospheric entrance threshold glows & low ground route chevrons
+   * guiding players smoothly to Workshop West Door & Cafe East Door without walls blocking sightlines.
+   */
+  private addEntranceGuidesAndChevrons(): void {
+    const glowTex = createSoftGlowTexture();
+
+    // Workshop West Door welcome threshold (facing Main St at X=8.4, Z=24.5)
+    this.workshopDoorMat = new THREE.MeshBasicNodeMaterial({
+      map: glowTex,
+      color: 0x58e2d8,
+      transparent: true,
+      opacity: 0.42,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const wsMat = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 4.6), this.workshopDoorMat);
+    wsMat.rotation.x = -Math.PI * 0.5;
+    wsMat.position.set(8.05, 0.19, 24.5);
+    this.scene.add(wsMat);
+
+    // Cafe East Door welcome threshold (facing Main St at X=-8.4, Z=7.0)
+    this.cafeDoorMat = new THREE.MeshBasicNodeMaterial({
+      map: glowTex,
+      color: 0xffc87e,
+      transparent: true,
+      opacity: 0.24,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const cfMat = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.8), this.cafeDoorMat);
+    cfMat.rotation.x = -Math.PI * 0.5;
+    cfMat.position.set(-8.05, 0.19, 7.0);
+    this.scene.add(cfMat);
+
+    // Subtle flat chevron geometry pointing +Z (rotated to match route segment direction)
+    const shape = new THREE.Shape();
+    shape.moveTo(0, 0.42);
+    shape.lineTo(0.46, -0.18);
+    shape.lineTo(0.26, -0.28);
+    shape.lineTo(0, 0.08);
+    shape.lineTo(-0.26, -0.28);
+    shape.lineTo(-0.46, -0.18);
+    shape.closePath();
+    const chevGeo = new THREE.ShapeGeometry(shape);
+    chevGeo.rotateX(Math.PI * 0.5);
+
+    this.guideChevronMat = new THREE.MeshBasicNodeMaterial({
+      color: new THREE.Color(0xffcf82).multiplyScalar(1.35),
+      transparent: true,
+      opacity: 0.46,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    for (let i = 0; i < 12; i++) {
+      const m = new THREE.Mesh(chevGeo, this.guideChevronMat);
+      m.visible = false;
+      this.scene.add(m);
+      this.guideChevrons.push(m);
+    }
+  }
+
+  public setGuideTarget(target: { x: number; z: number } | null): void {
+    this.guideRouteTarget = target;
+  }
+
   public syncWorldState(flags: WorldFlags, collectibles: CollectibleId[], activeQuestId: string | null, questStep: number): void {
     if (this.breakerIndicatorMat) {
       this.breakerIndicatorMat.color.setHex(flags.ramenBreakerFixed ? 0x62f0b8 : 0xff5e52).multiplyScalar(2.2);
+    }
+    if (this.breakerSparkLight) {
+      this.breakerSparkLight.visible = !flags.ramenBreakerFixed;
+    }
+    if (this.workshopDoorMat) {
+      this.workshopDoorMat.opacity = activeQuestId === 'q1_first_light' && questStep === 1 ? 0.62 : 0.16;
+    }
+    if (this.cafeDoorMat) {
+      this.cafeDoorMat.opacity =
+        (activeQuestId === 'q1_first_light' && questStep === 2) ||
+        (activeQuestId === 'q3_glass_chime' && questStep === 0)
+          ? 0.62
+          : 0.16;
     }
     if (this.streetBoxMat) {
       this.streetBoxMat.color.setHex(flags.streetLampsRestored ? 0x62f0b8 : 0xffaa52).multiplyScalar(2.2);
@@ -1298,12 +1558,26 @@ export class DistrictScene {
     if (this.bookshopDropGroup) {
       this.bookshopDropGroup.visible = activeQuestId === 'q2_warm_ticket' && questStep === 1 && !flags.bookshopThermosDelivered;
     }
-    if (this.restoredBeaconPillar) this.restoredBeaconPillar.visible = flags.cathedralClimaxDone;
+    if (this.restoredBeaconPillar) {
+      this.restoredBeaconPillar.visible = flags.cathedralClimaxDone || flags.skywalkCapsuleFound;
+    }
+    if (this.benchSatchelGroup) {
+      this.benchSatchelGroup.visible = activeQuestId === 'q1_first_light' && questStep < 2;
+    }
     this.streetLightsIntensity = flags.cityRelit ? 1.65 : flags.streetLampsRestored ? 1.25 : 0.72;
     if (flags.cityRelit && this.relitWave === 0) this.relitWave = 0.01;
   }
 
-  getInteractionState(pos: THREE.Vector3, seated: boolean, flags?: WorldFlags, collectibles?: CollectibleId[], activeQuestId?: string | null, questStep?: number): DistrictInteractionState {
+  public triggerSkywalkSignal(): void {
+    this.cathedralPulseTimer = 0.001;
+    if (this.restoredBeaconPillar) this.restoredBeaconPillar.visible = true;
+  }
+
+  public setBusWaiterUmbrella(visible: boolean): void {
+    this.npcs.setBusWaiterUmbrella(visible);
+  }
+
+  getInteractionState(pos: THREE.Vector3, seated: boolean, flags?: WorldFlags, collectibles?: CollectibleId[], _activeQuestId?: string | null, _questStep?: number): DistrictInteractionState {
     const npc = this.npcs.getNearestNamedNPC(pos);
     const minor = npc ? null : this.npcs.getNearestMinorNPC(pos);
     const el = this.meta.elevatorTrigger;
@@ -1321,6 +1595,7 @@ export class DistrictScene {
           ? 'wishing_bottle'
           : null;
 
+    // Never deadlock world interactions on activeQuestId — drive purely off persistent world flags!
     return {
       nearNPC: npc ? { id: npc.id, label: npc.label } : null,
       nearMinorNPC: minor ? { id: minor.id, label: minor.label } : null,
@@ -1331,13 +1606,14 @@ export class DistrictScene {
       onSkywalk: pos.y > 5.8,
       zoneLabel: this.getZoneLabel(pos),
       seated,
-      nearRamenBreaker: Boolean(flags && !flags.ramenBreakerFixed && activeQuestId === 'q1_first_light' && Math.hypot(pos.x + 7.2, pos.z - 13.6) < 2.8),
-      nearStreetBox: Boolean(flags && !flags.streetLampsRestored && activeQuestId === 'q2_warm_ticket' && Math.hypot(pos.x + 7.4, pos.z - 8.8) < 3.0),
-      nearBookshopDrop: Boolean(flags && !flags.bookshopThermosDelivered && activeQuestId === 'q2_warm_ticket' && questStep === 1 && Math.hypot(pos.x + 8.2, pos.z + 13.8) < 3.0),
-      nearSkywalkCapsule: Boolean(!cols.includes('tuning_fork') && pos.y > 5.6 && Math.hypot(pos.x, pos.z + 16.5) < 3.2),
+      nearRamenBreaker: Boolean(flags && !flags.ramenBreakerFixed && Math.hypot(pos.x + 7.2, pos.z - 13.6) < 3.0),
+      nearStreetBox: Boolean(flags && !flags.streetLampsRestored && Math.hypot(pos.x + 7.4, pos.z - 8.8) < 3.1),
+      nearBookshopDrop: Boolean(flags && !flags.bookshopThermosDelivered && Math.hypot(pos.x + 8.2, pos.z + 13.8) < 3.2),
+      nearSkywalkCapsule: Boolean(!cols.includes('tuning_fork') && pos.y > 5.6 && Math.hypot(pos.x, pos.z + 16.5) < 3.6),
       nearSubstationHatch: Math.hypot(pos.x + 24.8, pos.z + 11.2) < 3.4,
-      nearAstrolabeHub: Boolean(flags && !flags.cityRelit && activeQuestId === 'q5_relight' && questStep === 1 && Math.hypot(pos.x, pos.z + 23.5) < 3.6),
+      nearAstrolabeHub: Boolean(flags && !flags.cityRelit && flags.coreRecovered && Math.hypot(pos.x, pos.z + 23.5) < 3.6),
       nearCollectible,
+      nearSatchel: Boolean(this.benchSatchelGroup?.visible && flags && !flags.satchelChecked && Math.hypot(pos.x - 19.6, pos.z - 24.85) < 2.9),
     };
   }
 
@@ -1354,6 +1630,61 @@ export class DistrictScene {
         this.ramenPoolLight.intensity = 22.0 + (flags?.cityRelit ? 8.0 : 0.0);
       }
     }
+    if (this.breakerSparkLight && this.breakerSparkLight.visible) {
+      const pulse = Math.sin(elapsed * 17.0) * Math.sin(elapsed * 7.3);
+      this.breakerSparkLight.intensity = pulse > 0.55 ? 7.2 : 1.8;
+    }
+    if (this.satchelGlowMat && this.benchSatchelGroup?.visible) {
+      this.satchelGlowMat.opacity = 0.38 + Math.sin(elapsed * 3.8) * 0.28;
+    }
+    if (this.workshopDoorMat && this.workshopDoorMat.opacity > 0.25) {
+      this.workshopDoorMat.color.setHex(0x64ece2).multiplyScalar(1.0 + Math.sin(elapsed * 2.8) * 0.18);
+    }
+    if (this.cafeDoorMat && this.cafeDoorMat.opacity > 0.25) {
+      this.cafeDoorMat.color.setHex(0xffcf82).multiplyScalar(1.0 + Math.sin(elapsed * 2.8) * 0.18);
+    }
+
+    // Update subtle route chevrons along sidewalk/street path every ~0.18s
+    this.guideUpdateTimer += dt;
+    if (this.guideUpdateTimer > 0.18 && this.guideChevronMat) {
+      this.guideUpdateTimer = 0;
+      if (!this.guideRouteTarget || playerPos.y > 4.5) {
+        for (const ch of this.guideChevrons) ch.visible = false;
+      } else {
+        const pts = computeDistrictRoute(playerPos.x, playerPos.z, this.guideRouteTarget.x, this.guideRouteTarget.z);
+        const segs: Array<{ x: number; z: number; yaw: number }> = [];
+        const stepDist = 4.2;
+        let accum = 2.6; // start slightly ahead of player feet
+        for (let i = 0; i < pts.length - 1 && segs.length < this.guideChevrons.length; i++) {
+          const ax = pts[i].x, az = pts[i].z;
+          const bx = pts[i + 1].x, bz = pts[i + 1].z;
+          const dx = bx - ax, dz = bz - az;
+          const len = Math.hypot(dx, dz);
+          if (len < 0.2) continue;
+          const yaw = Math.atan2(dx, dz);
+          let d = accum;
+          while (d <= len && segs.length < this.guideChevrons.length) {
+            const t = d / len;
+            segs.push({ x: ax + dx * t, z: az + dz * t, yaw });
+            d += stepDist;
+          }
+          accum = Math.max(0.4, d - len);
+        }
+        this.guideChevronMat.opacity = 0.28 + Math.sin(elapsed * 3.0) * 0.12;
+        for (let i = 0; i < this.guideChevrons.length; i++) {
+          const ch = this.guideChevrons[i];
+          if (i < segs.length) {
+            const s = segs[i];
+            const floorY = Math.abs(s.x) < 3.55 && s.z > -25.8 && s.z < 58.2 ? 0.05 : s.z < -26.5 ? -1.14 : 0.21;
+            ch.position.set(s.x, floorY, s.z);
+            ch.rotation.set(0, s.yaw, 0);
+            ch.visible = true;
+          } else {
+            ch.visible = false;
+          }
+        }
+      }
+    }
     if (this.relitWave > 0 && this.relitWave < 1) this.relitWave = Math.min(1, this.relitWave + dt * 0.45);
     const waveBoost = flags?.cityRelit ? 1.0 + this.relitWave * 0.72 : this.streetLightsIntensity;
     for (const sl of this.dynamicStreetLights) sl.intensity = 24.0 * waveBoost;
@@ -1362,6 +1693,22 @@ export class DistrictScene {
     if (this.capsuleGroup?.visible) this.capsuleGroup.rotation.y = elapsed * 0.9;
     if (this.vinylColGroup?.visible) this.vinylColGroup.rotation.y = elapsed * 0.7;
     if (this.bottleColGroup?.visible) this.bottleColGroup.rotation.y = elapsed * 0.8;
+
+    // Skywalk climax: distant Cathedral rose window answers twice in vivid warm golden pulse!
+    if (this.cathedralPulseTimer >= 0) {
+      this.cathedralPulseTimer += dt;
+      const t = this.cathedralPulseTimer;
+      const p1 = Math.exp(-Math.pow((t - 2.3) * 1.4, 2)) * 3.2;
+      const p2 = Math.exp(-Math.pow((t - 4.3) * 1.1, 2)) * 3.8;
+      const boost = 1.0 + p1 + p2;
+      this.cathedralGlowMats.forEach((m, i) => {
+        m.color.setHex(this.cathedralBaseColors[i]).multiplyScalar((i === 0 ? 2.4 : 1.7) * boost);
+      });
+      if (this.restoredBeaconPillar) {
+        (this.restoredBeaconPillar.material as THREE.MeshBasicNodeMaterial).opacity = Math.min(0.72, 0.30 + (p1 + p2) * 0.18);
+      }
+      if (t > 12.0) this.cathedralPulseTimer = -1;
+    }
 
     if (this.kineticGroup) {
       this.kineticGroup.rotation.y += dt * 0.45;
@@ -1409,6 +1756,10 @@ export class DistrictScene {
         this.rainMesh.instanceMatrix.needsUpdate = true;
       }
     }
+  }
+
+  public requestShadowRefresh(): void {
+    if (this.moonLight) this.moonLight.shadow.needsUpdate = true;
   }
 
   getPresets(): DistrictPreset[] {

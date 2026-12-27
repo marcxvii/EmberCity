@@ -184,33 +184,35 @@ export function createAstrolabeClockTexture(): THREE.CanvasTexture {
   return finalize(c);
 }
 
-/** Authentic dark-indigo Ramen Pavilion cloth noren banner with woven texture (Ref 3 & 4!). */
+/** Hand-dyed indigo Ramen Pavilion cloth noren banner with subtle linen weave & muted vermilion crest. */
 export function createRamenNorenTexture(glyph: string): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(256, 256);
   const bg = ctx.createLinearGradient(0, 0, 0, 256);
-  bg.addColorStop(0, '#1e2c48');
-  bg.addColorStop(1, '#141f34');
+  bg.addColorStop(0, '#18243c');
+  bg.addColorStop(1, '#10192c');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 256, 256);
-  // Tactile horizontal linen weave
-  ctx.fillStyle = 'rgba(255,245,220,0.04)';
-  for (let y = 0; y < 256; y += 5) ctx.fillRect(0, y, 256, 2);
-  ctx.fillStyle = 'rgba(0,0,0,0.12)';
-  for (let x = 0; x < 256; x += 10) ctx.fillRect(x, 0, 2, 256);
-  // Subtle cream crest circle & vermilion seal border
-  ctx.strokeStyle = 'rgba(242, 222, 186, 0.72)';
-  ctx.lineWidth = 6;
-  ctx.strokeRect(18, 22, 220, 212);
-  ctx.strokeStyle = '#c85a48';
+  // Subtle organic woven linen fibers
+  ctx.fillStyle = 'rgba(255,244,218,0.032)';
+  for (let y = 0; y < 256; y += 4) ctx.fillRect(0, y, 256, 1.5);
+  ctx.fillStyle = 'rgba(0,0,0,0.14)';
+  for (let x = 0; x < 256; x += 9) ctx.fillRect(x, 0, 2, 256);
+  // Top rod seam hem & subtle worn ink halo
+  ctx.fillStyle = 'rgba(8,12,24,0.45)';
+  ctx.fillRect(0, 0, 256, 22);
+  ctx.strokeStyle = 'rgba(232, 214, 182, 0.42)';
   ctx.lineWidth = 4;
+  ctx.strokeRect(20, 26, 216, 206);
+  ctx.strokeStyle = 'rgba(186, 82, 68, 0.72)';
+  ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.arc(128, 128, 82, 0, Math.PI * 2);
+  ctx.arc(128, 132, 76, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.fillStyle = '#f8ead2';
+  ctx.fillStyle = '#efe0c6';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '700 116px "Microsoft YaHei", serif';
-  ctx.fillText(glyph, 128, 130);
+  ctx.font = '700 108px "Microsoft YaHei", serif';
+  ctx.fillText(glyph, 128, 134);
   return finalize(c);
 }
 
@@ -306,57 +308,106 @@ export function createVendingFaceTexture(warm = false): THREE.CanvasTexture {
   return finalize(c);
 }
 
-/** Crisp Tool Pegboard graphic with wrench, pliers, screwdriver & hanging cable silhouettes for Repair Bay! */
+/** Detailed weathered industrial pegboard for Repair Bay (realistic steel rack, pinned notes, wiring diagram). */
 export function createToolPegboardTexture(): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(1024, 320);
-  ctx.fillStyle = '#202630';
+  const bg = ctx.createLinearGradient(0, 0, 0, 320);
+  bg.addColorStop(0, '#2a303a');
+  bg.addColorStop(1, '#1d222a');
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 1024, 320);
-  // Subtle pegboard dot matrix
-  ctx.fillStyle = 'rgba(0,0,0,0.45)';
-  for (let y = 16; y < 320; y += 22) {
-    for (let x = 16; x < 1024; x += 22) {
-      ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill();
+  // Subtle oil stains & wear gradient
+  const stain = ctx.createRadialGradient(260, 190, 20, 260, 190, 220);
+  stain.addColorStop(0, 'rgba(10,10,12,0.34)');
+  stain.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = stain;
+  ctx.fillRect(0, 0, 1024, 320);
+
+  // Pegboard perforation matrix
+  ctx.fillStyle = 'rgba(0,0,0,0.52)';
+  for (let y = 18; y < 306; y += 20) {
+    for (let x = 18; x < 1006; x += 20) {
+      ctx.beginPath(); ctx.arc(x, y, 2.0, 0, Math.PI * 2); ctx.fill();
     }
   }
-  ctx.strokeStyle = '#3c4656';
+  ctx.strokeStyle = '#485260';
   ctx.lineWidth = 10;
   ctx.strokeRect(5, 5, 1014, 310);
 
-  // Stylized hanging wrench silhouettes (left rack)
-  ctx.fillStyle = '#9aa6b6';
+  // Brushed-steel spanners & sockets (shaded metallic gradient!)
   for (let i = 0; i < 6; i++) {
-    const x = 66 + i * 38;
-    const h = 90 + i * 16;
-    ctx.fillRect(x, 54, 12, h);
-    ctx.beginPath(); ctx.arc(x + 6, 54, 14, 0, Math.PI * 2); ctx.fill();
+    const x = 58 + i * 36;
+    const h = 88 + i * 16;
+    const mg = ctx.createLinearGradient(x, 0, x + 12, 0);
+    mg.addColorStop(0, '#5c6674'); mg.addColorStop(0.45, '#b8c4d2'); mg.addColorStop(1, '#4c5460');
+    ctx.fillStyle = mg;
+    ctx.fillRect(x, 48, 10, h);
+    ctx.beginPath(); ctx.arc(x + 5, 48, 11, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#202630';
-    ctx.beginPath(); ctx.arc(x + 6, 46, 6, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#9aa6b6';
+    ctx.beginPath(); ctx.arc(x + 5, 43, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = mg;
+    ctx.beginPath(); ctx.arc(x + 5, 48 + h, 8, 0, Math.PI * 2); ctx.fill();
   }
-  // Screwdrivers with warm amber/teal handles
-  const handles = ['#d48c3e', '#d48c3e', '#4aa8a4', '#4aa8a4', '#c45a48'];
+  // Socket rail bar
+  ctx.fillStyle = '#464e5a';
+  ctx.fillRect(54, 232, 210, 14);
+  for (let s = 0; s < 8; s++) {
+    ctx.fillStyle = '#9aa6b4';
+    ctx.fillRect(62 + s * 24, 246, 14, 22 + (s % 3) * 4);
+  }
+  // Screwdrivers with wooden/rubberized grips
+  const handles = ['#a85832', '#a85832', '#3a7874', '#3a7874', '#8e3e36'];
   handles.forEach((col, i) => {
-    const x = 340 + i * 34;
+    const x = 312 + i * 32;
     ctx.fillStyle = col;
-    ctx.fillRect(x, 48, 16, 54);
-    ctx.fillStyle = '#b6c0ce';
-    ctx.fillRect(x + 5, 102, 6, 86);
+    ctx.fillRect(x, 44, 14, 58);
+    ctx.fillStyle = '#181c22';
+    ctx.fillRect(x, 88, 14, 8);
+    ctx.fillStyle = '#aeb8c6';
+    ctx.fillRect(x + 5, 102, 4, 88);
   });
-  // Coiled diagnostic cables (right rack)
-  ctx.strokeStyle = '#c97848';
-  ctx.lineWidth = 8;
-  ctx.beginPath(); ctx.arc(680, 145, 52, 0, Math.PI * 2); ctx.stroke();
-  ctx.strokeStyle = '#48b8b2';
-  ctx.beginPath(); ctx.arc(820, 155, 44, 0, Math.PI * 2); ctx.stroke();
-  // Blueprint schematic sheet pinned bottom-left
-  ctx.fillStyle = '#183854';
-  ctx.fillRect(540, 210, 420, 86);
-  ctx.strokeStyle = '#78e0da';
+  // Pinned faded sticky notes & yellowed repair tickets (lived-in human feel!)
+  const notes: Array<[number, number, string, string]> = [
+    [520, 42, '#dfd4a8', '面摊闸箱 · 受潮'],
+    [665, 36, '#d4c4ae', 'B-04 换线圈'],
+    [820, 46, '#c4d2d6', '03:14 旧封签'],
+  ];
+  for (const [nx, ny, ncol, txt] of notes) {
+    ctx.fillStyle = 'rgba(0,0,0,0.32)';
+    ctx.fillRect(nx + 4, ny + 4, 128, 92);
+    ctx.fillStyle = ncol;
+    ctx.fillRect(nx, ny, 128, 92);
+    ctx.fillStyle = '#9c3e32';
+    ctx.beginPath(); ctx.arc(nx + 64, ny + 12, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#242220';
+    ctx.font = '600 15px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(txt, nx + 64, ny + 56);
+  }
+  ctx.textAlign = 'left';
+  // Old harbor relay blueprint pinned bottom-right
+  ctx.fillStyle = '#173046';
+  ctx.fillRect(508, 178, 464, 114);
+  ctx.strokeStyle = 'rgba(130,210,218,0.55)';
   ctx.lineWidth = 2;
-  ctx.strokeRect(548, 218, 404, 70);
-  ctx.fillStyle = '#9ef0ec';
-  ctx.font = '600 18px monospace';
-  ctx.fillText('RELAY SCHEMATIC // TIDE BLOCK 04', 568, 260);
+  ctx.strokeRect(516, 186, 448, 98);
+  ctx.strokeStyle = 'rgba(220,238,244,0.28)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(532, 232); ctx.lineTo(740, 232); ctx.lineTo(768, 206); ctx.lineTo(940, 206); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(532, 260); ctx.lineTo(680, 260); ctx.lineTo(712, 240); ctx.lineTo(940, 240); ctx.stroke();
+  ctx.fillStyle = '#8fd8d6';
+  ctx.font = '600 16px monospace';
+  ctx.fillText('HARBOR RELAY // BLOCK 04 · 220V', 534, 214);
+  ctx.fillStyle = 'rgba(244,198,136,0.8)';
+  ctx.fillText('SUB-03 LOCKED -> NORTH SEAWALL', 534, 272);
+  // Hand-drawn harbor schematic on left-mid
+  ctx.fillStyle = '#d8cbb6';
+  ctx.fillRect(306, 212, 168, 76);
+  ctx.fillStyle = '#32302e';
+  ctx.font = '600 14px "Microsoft YaHei", sans-serif';
+  ctx.fillText('待送：林诺（咖啡馆）', 318, 242);
+  ctx.fillStyle = '#8c3a2e';
+  ctx.fillText('封签破损 · 先核对', 318, 268);
   return finalize(c);
 }
 

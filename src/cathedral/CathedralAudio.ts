@@ -21,9 +21,12 @@ export class CathedralAudio {
   private initialized = false;
   private enabled = true;
   private active = false;
+  private masterVolume = 0.85;
+  private musicVolume = 0.72;
   private bellTimer: number | null = null;
   private sources: AudioBufferSourceNode[] = [];
   private bellBuffer: AudioBuffer | null = null;
+  private chimeBuffer: AudioBuffer | null = null;
 
   async init(): Promise<void> {
     if (this.initialized) {
@@ -47,14 +50,16 @@ export class CathedralAudio {
     this.reverbSend.connect(this.reverb);
     this.reverb.connect(this.masterGain);
 
-    // Load real classical recordings in parallel (graceful fallback if decode fails)
-    const [organBuf, choirBuf, bellBuf, windBuf] = await Promise.all([
+    // Load real classical recordings in parallel (including St. Nicholas chime bells!)
+    const [organBuf, choirBuf, bellBuf, chimeBuf, windBuf] = await Promise.all([
       this.loadAudio('/audio/organ_bach_bwv639.ogg'),
       this.loadAudio('/audio/choir_ave_maria.ogg'),
       this.loadAudio('/audio/bell_downs.ogg'),
+      this.loadAudio('/audio/bell_cathedral_chime.ogg'),
       this.loadAudio('/audio/ambience_wind_night.ogg'),
     ]);
     this.bellBuffer = bellBuf;
+    this.chimeBuffer = chimeBuf;
 
     // 1. Outdoor twilight wind/city ambience (low-passed inside stone walls!)
     if (windBuf) {
@@ -161,13 +166,19 @@ export class CathedralAudio {
     return conv;
   }
 
+  setVolumes(master: number, music: number): void {
+    this.masterVolume = Math.max(0, Math.min(1, master));
+    this.musicVolume = Math.max(0, Math.min(1, music));
+    if (!this.initialized || !this.ctx || !this.masterGain) return;
+    this.masterGain.gain.setTargetAtTime(this.active && this.enabled ? 0.78 * this.masterVolume : 0.0, this.ctx.currentTime, 0.2);
+  }
+
   setActive(active: boolean): void {
     this.active = active;
     if (!this.initialized || !this.ctx || !this.masterGain) return;
-    const target = active && this.enabled ? 0.78 : 0.0;
+    const target = active && this.enabled ? 0.78 * this.masterVolume : 0.0;
     this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.8);
     if (active && this.enabled) {
-      // Gentle welcome bell chime after short pause!
       window.setTimeout(() => {
         if (this.active && this.enabled) this.playBell(0.28);
       }, 2400);
@@ -177,7 +188,7 @@ export class CathedralAudio {
   setEnabled(on: boolean): void {
     this.enabled = on;
     if (!this.initialized || !this.ctx || !this.masterGain) return;
-    this.masterGain.gain.setTargetAtTime(this.active && on ? 0.78 : 0.0, this.ctx.currentTime, 0.45);
+    this.masterGain.gain.setTargetAtTime(this.active && on ? 0.78 * this.masterVolume : 0.0, this.ctx.currentTime, 0.45);
   }
 
   isEnabled(): boolean {
@@ -208,21 +219,24 @@ export class CathedralAudio {
 
     this.outdoorFilter?.frequency.setTargetAtTime(2800 * (1 - indoor) + 340 * indoor, t, 0.35);
     this.outdoorGain?.gain.setTargetAtTime(0.34 * (1 - indoor * 0.78), t, 0.35);
-    this.organGain?.gain.setTargetAtTime(0.05 + indoor * 0.44, t, 0.6);
-    this.choirGain?.gain.setTargetAtTime(indoor * (0.14 + deep * 0.28), t, 0.8);
+    this.organGain?.gain.setTargetAtTime((0.05 + indoor * 0.44) * this.musicVolume, t, 0.6);
+    this.choirGain?.gain.setTargetAtTime(indoor * (0.14 + deep * 0.28) * this.musicVolume, t, 0.8);
     this.reverbSend?.gain.setTargetAtTime(0.18 + indoor * 0.56, t, 0.5);
   }
 
   playBell(volume = 0.24): void {
-    if (!this.initialized || !this.ctx || !this.bellBuffer || !this.masterGain) return;
+    if (!this.initialized || !this.ctx || !this.masterGain) return;
+    const buf = this.chimeBuffer || this.bellBuffer;
+    if (!buf) return;
     const src = this.ctx.createBufferSource();
-    src.buffer = this.bellBuffer;
+    src.buffer = buf;
     const g = this.ctx.createGain();
     g.gain.value = volume;
     src.connect(g);
     g.connect(this.masterGain);
     if (this.reverbSend) g.connect(this.reverbSend);
     src.start();
+    if (buf === this.chimeBuffer) src.stop(this.ctx.currentTime + 11.0);
   }
 
   playStoneStep(inside: boolean): void {

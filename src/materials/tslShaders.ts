@@ -156,48 +156,48 @@ export function createCityFacadeMaterial(baseColorHex: number, litDensity = 0.42
   const horiz = mix(wp.x, wp.z, smoothstep(0.4, 0.6, abs(nw.x)));
   const isSide = float(1.0).sub(smoothstep(0.55, 0.85, abs(nw.y)));
 
-  // Sleek high-rise architectural curtain-wall window grid scale
-  const cellUV = vec2(horiz.mul(0.76), wp.y.mul(0.62));
+  // Sleek wide architectural curtain-wall window bays (kills blocky square confetti outside 58F window!)
+  const cellUV = vec2(horiz.mul(0.54), wp.y.mul(0.46));
   const cellID = floor(cellUV);
   const f = fract(cellUV);
 
-  // Crisp spandrel bands & slim vertical mullions
-  const winX = smoothstep(0.18, 0.24, f.x).mul(smoothstep(0.82, 0.76, f.x));
-  const winY = smoothstep(0.26, 0.32, f.y).mul(smoothstep(0.76, 0.70, f.y));
+  const winX = smoothstep(0.08, 0.14, f.x).mul(smoothstep(0.92, 0.86, f.x));
+  const winY = smoothstep(0.28, 0.36, f.y).mul(smoothstep(0.72, 0.64, f.y));
   const windowRect = winX.mul(winY).mul(isSide);
 
-  // Per-room occupancy & subtle floor-band clusters (reads like an authentic lived-in city!)
+  // Cluster lit rooms into organic office floors & quiet dark residential stretches
   const floorSeed = fract(sin(cellID.y.mul(19.37)).mul(43758.5453));
+  const blockSeed = fract(sin(floor(cellID.x.mul(0.35)).mul(47.13).add(cellID.y.mul(13.7))).mul(43758.5453));
   const cellSeed = fract(sin(dot(cellID, vec2(127.1, 311.7))).mul(43758.5453));
-  const floorBias = smoothstep(0.20, 0.88, floorSeed).mul(0.38);
-  const litMask = step(float(1.0).sub(litDensity).sub(floorBias.mul(0.28)), cellSeed);
+  const floorBias = smoothstep(0.24, 0.88, floorSeed).mul(0.26).add(smoothstep(0.35, 0.85, blockSeed).mul(0.18));
+  const litMask = step(float(1.0).sub(litDensity * 0.82).sub(floorBias.mul(0.30)), cellSeed);
 
-  // Subtle warm/cool/accent color selection (80% amber/gold, 15% cerulean, 5% teal/rose)
+  // Restrained painterly coastal-night palette (muted amber/peach + twilight slate blue + faint teal/rose)
   const hueSeed = fract(sin(dot(cellID, vec2(269.5, 183.3))).mul(43758.5453));
-  const warmAmber = vec3(0.98, 0.70, 0.36);
-  const softGold = vec3(1.0, 0.82, 0.52);
-  const coolBlue = vec3(0.46, 0.70, 0.94);
-  const softTeal = vec3(0.28, 0.76, 0.76);
-  const mutedRose = vec3(0.86, 0.38, 0.50);
+  const warmAmber = vec3(0.94, 0.64, 0.34);
+  const softGold = vec3(0.98, 0.78, 0.50);
+  const coolBlue = vec3(0.42, 0.62, 0.88);
+  const softTeal = vec3(0.30, 0.70, 0.72);
+  const mutedRose = vec3(0.78, 0.42, 0.50);
 
   let winCol = mix(warmAmber, softGold, fract(hueSeed.mul(5.3)));
-  winCol = mix(winCol, coolBlue, step(0.74, hueSeed));
-  winCol = mix(winCol, softTeal, step(0.92, hueSeed));
-  winCol = mix(winCol, mutedRose, step(0.975, hueSeed));
+  winCol = mix(winCol, coolBlue, step(0.72, hueSeed));
+  winCol = mix(winCol, softTeal, step(0.91, hueSeed));
+  winCol = mix(winCol, mutedRose, step(0.968, hueSeed));
 
-  // Soft dimmer curtain / interior depth shading inside each window
-  const curtain = smoothstep(0.18, 0.85, f.y).mul(0.36).add(0.64);
-  const subtlePulse = sin(time.mul(0.32).add(cellSeed.mul(30.0))).mul(0.05).add(0.95);
+  const curtain = smoothstep(0.14, 0.86, f.y).mul(0.42).add(0.58);
+  const subtlePulse = sin(time.mul(0.28).add(cellSeed.mul(30.0))).mul(0.04).add(0.96);
 
-  // Deep midnight aerial perspective haze matching Sky Dome horizon!
+  // Dreamy indigo atmospheric perspective haze wrapping distant towers smoothly
   const dist = length(wp.sub(cameraPosition));
-  const fogFactor = smoothstep(42.0, 290.0, dist);
-  const heightFade = smoothstep(-95.0, 38.0, wp.y).mul(0.32).add(0.68);
-  const hazeColor = vec3(0.048, 0.082, 0.168);
+  const fogFactor = smoothstep(32.0, 240.0, dist);
+  const heightFade = smoothstep(-95.0, 32.0, wp.y).mul(0.38).add(0.62);
+  const hazeColor = vec3(0.072, 0.112, 0.215);
 
-  const glowIntensity = float(1.75).mul(float(1.0).sub(fogFactor.mul(0.48))).mul(heightFade);
-  mat.emissiveNode = winCol.mul(windowRect).mul(litMask).mul(curtain).mul(subtlePulse).mul(glowIntensity);
-  mat.colorNode = mix(color(baseColorHex), hazeColor, fogFactor.mul(0.76));
+  const glowIntensity = float(1.18).mul(float(1.0).sub(fogFactor.mul(0.62))).mul(heightFade);
+  const unlitReflect = vec3(0.036, 0.056, 0.112).mul(windowRect).mul(float(1.0).sub(fogFactor.mul(0.5)));
+  mat.emissiveNode = unlitReflect.add(winCol.mul(windowRect).mul(litMask).mul(curtain).mul(subtlePulse).mul(glowIntensity));
+  mat.colorNode = mix(color(baseColorHex), hazeColor, fogFactor.mul(0.82));
 
   return mat;
 }

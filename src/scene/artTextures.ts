@@ -182,31 +182,60 @@ export function createArtworkMoonrise(): THREE.CanvasTexture {
   return finalizeTexture(c);
 }
 
-/** Woven oatmeal & terracotta geometric rug texture for living room / bedroom. */
-export function createRugTexture(variant: 'living' | 'bedroom' = 'living'): THREE.CanvasTexture {
+/** Woven indigo-terracotta / oatmeal geometric rug texture (rich commercial warmth, ZERO flat grey slab!). */
+export function createRugTexture(variant: 'living' | 'bedroom' | 'cafe' = 'living'): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(512, 512);
-  ctx.fillStyle = variant === 'living' ? '#c8baa6' : '#baa894';
+  ctx.fillStyle = variant === 'cafe' ? '#262b3f' : variant === 'living' ? '#c2b29c' : '#a89682';
   ctx.fillRect(0, 0, 512, 512);
 
-  // Subtle woven grain threads
+  // Subtle multi-tone woven linen threads
   for (let y = 0; y < 512; y += 3) {
-    ctx.fillStyle = y % 6 === 0 ? 'rgba(92,74,56,0.08)' : 'rgba(255,248,236,0.09)';
+    ctx.fillStyle = variant === 'cafe'
+      ? (y % 6 === 0 ? 'rgba(18,20,34,0.28)' : 'rgba(210,180,140,0.06)')
+      : (y % 6 === 0 ? 'rgba(92,74,56,0.10)' : 'rgba(255,248,236,0.10)');
     ctx.fillRect(0, y, 512, 1.5);
   }
   for (let x = 0; x < 512; x += 4) {
-    ctx.fillStyle = x % 8 === 0 ? 'rgba(84,65,48,0.05)' : 'rgba(255,250,240,0.06)';
+    ctx.fillStyle = variant === 'cafe'
+      ? (x % 8 === 0 ? 'rgba(10,14,24,0.18)' : 'rgba(140,165,195,0.06)')
+      : (x % 8 === 0 ? 'rgba(84,65,48,0.07)' : 'rgba(255,250,240,0.07)');
     ctx.fillRect(x, 0, 1.5, 512);
   }
 
-  // Minimalist mid-century linework
-  ctx.strokeStyle = variant === 'living' ? 'rgba(138, 72, 48, 0.52)' : 'rgba(65, 98, 92, 0.45)';
-  ctx.lineWidth = 6;
-  ctx.strokeRect(30, 30, 452, 452);
+  // Minimalist border frame
+  ctx.strokeStyle = variant === 'cafe'
+    ? 'rgba(196, 128, 88, 0.65)'
+    : variant === 'living'
+      ? 'rgba(138, 72, 48, 0.56)'
+      : 'rgba(65, 98, 92, 0.48)';
+  ctx.lineWidth = variant === 'cafe' ? 12 : 6;
+  ctx.strokeRect(24, 24, 464, 464);
+  ctx.strokeStyle = variant === 'cafe' ? 'rgba(232, 206, 166, 0.35)' : 'rgba(235, 224, 206, 0.55)';
   ctx.lineWidth = 3;
-  ctx.strokeRect(52, 52, 408, 408);
+  ctx.strokeRect(48, 48, 416, 416);
 
-  if (variant === 'living') {
-    ctx.strokeStyle = 'rgba(72, 62, 52, 0.42)';
+  if (variant === 'cafe') {
+    // Rich mid-century coffeehouse diamond medallion motif
+    ctx.strokeStyle = 'rgba(218, 168, 114, 0.36)';
+    ctx.lineWidth = 4;
+    for (let i = -1; i <= 1; i++) {
+      const cy = 256 + i * 116;
+      ctx.beginPath();
+      ctx.moveTo(256, cy - 42);
+      ctx.lineTo(368, cy);
+      ctx.lineTo(256, cy + 42);
+      ctx.lineTo(144, cy);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(182, 98, 72, 0.24)';
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(236, 202, 148, 0.42)';
+    ctx.beginPath();
+    ctx.arc(256, 256, 18, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (variant === 'living') {
+    ctx.strokeStyle = 'rgba(72, 62, 52, 0.44)';
     ctx.lineWidth = 4;
     for (let i = -2; i <= 2; i++) {
       ctx.beginPath();
@@ -215,7 +244,7 @@ export function createRugTexture(variant: 'living' | 'bedroom' = 'living'): THRE
       ctx.lineTo(256 + i * 74, 424);
       ctx.stroke();
     }
-    ctx.fillStyle = 'rgba(182, 92, 60, 0.25)';
+    ctx.fillStyle = 'rgba(182, 92, 60, 0.26)';
     ctx.beginPath();
     ctx.arc(256, 256, 62, 0, Math.PI * 2);
     ctx.fill();

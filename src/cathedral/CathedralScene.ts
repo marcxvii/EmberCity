@@ -94,6 +94,7 @@ export class CathedralScene {
   private climaxGlowMat: THREE.MeshBasicNodeMaterial | null = null;
   private climaxTimer = -1;
   private climaxLight: THREE.PointLight | null = null;
+  private keyDirLight: THREE.DirectionalLight | null = null;
 
   public async load(onProgress?: (label: string, pct: number) => void): Promise<void> {
     if (this.loaded) return;
@@ -482,8 +483,23 @@ export class CathedralScene {
   }
 
   private setupLighting(): void {
+    // Vertical brass stanchion posts grounding the diagonal stair handrails (Blender X=±6.65 -> Three X=±6.65, Z=-41.8..-46.8)!
+    const stanchionMat = new THREE.MeshStandardNodeMaterial({ color: 0xba9450, roughness: 0.34, metalness: 0.86 });
+    for (const sx of [-6.65, 6.65]) {
+      for (const [sz, topY, baseY] of [
+        [-41.85, 2.30, 1.40],
+        [-44.30, 3.00, 2.10],
+        [-46.75, 3.70, 2.80],
+      ] as Array<[number, number, number]>) {
+        const h = topY - baseY;
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.068, h, 8), stanchionMat);
+        post.position.set(sx, baseY + h * 0.5, sz);
+        this.scene.add(post);
+      }
+    }
+
     // Rich indigo twilight sky vs warm stone floor bounce — preserves moody shadow velvet!
-    const hemi = new THREE.HemisphereLight(0x3a5da8, 0x5c4632, 0.34);
+    const hemi = new THREE.HemisphereLight(0x3a5da8, 0x4b3828, 0.24);
     this.scene.add(hemi);
 
     // Primary angled directional dusk key casting soft shadows across piers, pews & buttresses
@@ -499,13 +515,14 @@ export class CathedralScene {
     keyDir.shadow.camera.bottom = -42;
     keyDir.shadow.bias = -0.0005;
     keyDir.shadow.radius = 3.0;
+    keyDir.shadow.autoUpdate = false;
+    keyDir.shadow.needsUpdate = true;
+    this.keyDirLight = keyDir;
     this.scene.add(keyDir);
 
-    // Exterior warm ivory uplights sculpting Notre-Dame West Facade WITHOUT glaring plaza hotspots!
+    // Exterior warm ivory uplights sculpting Notre-Dame West Facade (2 focused lights)
     const uplights: Array<[number, number, number, number, number, number]> = [
-      [-12.5, 6.2, 28.5, 0xffe0b0, 46.0, 64.0],
-      [12.5, 6.2, 28.5, 0xffe0b0, 46.0, 64.0],
-      [0.0, 19.5, 31.5, 0xffd79e, 58.0, 72.0],
+      [0.0, 17.5, 32.5, 0xffdcb0, 74.0, 78.0],
     ];
     for (const [x, y, z, col, inten, dist] of uplights) {
       const p = new THREE.PointLight(col, inten, dist, 1.5);
@@ -513,15 +530,13 @@ export class CathedralScene {
       this.scene.add(p);
     }
 
-    // Interior Sagrada Família chromatic wash (Warm left / Cool right / Radiant Golden Apse!)
+    // Interior Sagrada Família chromatic wash (focused 5 lights for richer shadow velvet & faster 1440p!)
     const interiors: Array<[number, number, number, number, number, number]> = [
-      [-4.2, 13.5, 4.0, 0xffb25c, 88.0, 42.0],
-      [-4.2, 13.5, -18.0, 0xf296a8, 78.0, 42.0],
-      [4.2, 13.5, 2.0, 0x5ab8ff, 68.0, 40.0],
-      [4.2, 13.5, -20.0, 0x7e92ff, 64.0, 40.0],
-      [0.0, 18.0, -40.0, 0xffd89c, 98.0, 50.0],
-      [0.0, 9.5, -52.5, 0xffe2a8, 128.0, 38.0], // Angel Altar hero halo!
-      [0.0, 17.5, 11.5, 0xffcf8a, 42.0, 28.0],  // Organ loft warm wash (no wall hotspot!)
+      [-4.6, 13.5, -6.0, 0xffb25c, 92.0, 48.0],
+      [4.6, 13.5, -8.0, 0x5ab8ff, 76.0, 48.0],
+      [0.0, 18.0, -40.0, 0xffd89c, 92.0, 52.0],
+      [0.0, 9.5, -52.5, 0xffe2a8, 128.0, 40.0], // Angel Altar hero halo!
+      [0.0, 17.5, 11.5, 0xffcf8a, 44.0, 32.0],  // Organ loft warm wash
     ];
     for (const [x, y, z, col, inten, dist] of interiors) {
       const p = new THREE.PointLight(col, inten, dist, 1.5);
@@ -756,6 +771,10 @@ export class CathedralScene {
       }
       this.rainMesh.instanceMatrix.needsUpdate = true;
     }
+  }
+
+  public requestShadowRefresh(): void {
+    if (this.keyDirLight) this.keyDirLight.shadow.needsUpdate = true;
   }
 
   getPresets(): CathedralPreset[] {
