@@ -22,16 +22,18 @@ export interface DistrictDialogueNode {
 export const DISTRICT_PRESETS: DistrictPreset[] = [
   { id: 'd01_main_street_hero', label: '潮汐主街全景', pos: [0.0, 2.35, 57.5], target: [0.0, 6.8, -50.0], fov: 56 },
   { id: 'd02_sidewalk_fpv', label: '人行道第一人称', pos: [-5.2, 1.72, 30.0], target: [-1.2, 2.6, -12.0], fov: 54 },
-  { id: 'd03_ramen_stall', label: '深夜餐饮面摊', pos: [-4.95, 1.72, 17.5], target: [-8.6, 1.56, 15.8], fov: 50 },
+  { id: 'd03_ramen_stall', label: '深夜餐饮面摊', pos: [-4.55, 2.04, 16.8], target: [-8.8, 2.42, 16.1], fov: 64 },
   { id: 'd04_cafe_interior', label: '微光咖啡馆室内', pos: [-11.8, 1.72, 10.6], target: [-14.2, 1.48, 2.2], fov: 58 },
   { id: 'd05_repair_station', label: '余烬维修工坊', pos: [10.8, 1.76, 26.8], target: [18.8, 1.42, 24.0], fov: 56 },
   { id: 'd06_west_alley', label: '汐影霓虹小巷', pos: [-24.6, 1.85, 38.0], target: [-24.8, 3.2, 2.0], fov: 56 },
   { id: 'd07_pocket_plaza', label: '雨息休憩广场', pos: [11.6, 1.88, -0.2], target: [18.2, 2.2, -4.6], fov: 56 },
   { id: 'd08_skywalk_night', label: '高架玻璃步道', pos: [0.0, 8.42, -14.7], target: [0.0, 2.8, 36.0], fov: 58 },
   { id: 'd09_cathedral_vista', label: '广场远眺大教堂', pos: [0.0, 8.45, -18.3], target: [0.0, 22.0, -135.0], fov: 56 },
-  { id: 'd10_sunken_plaza', label: '下沉星盘广场', pos: [-10.5, 2.2, -26.5], target: [0.0, 14.0, -96.0], fov: 58 },
+  { id: 'd10_sunken_plaza', label: '下沉星盘广场', pos: [-11.8, 3.1, -24.8], target: [0.0, 12.5, -96.0], fov: 60 },
   { id: 'd11_lobby_elevator', label: '公寓大堂电梯', pos: [2.8, 1.82, 66.2], target: [0.0, 1.6, 72.8], fov: 56 },
   { id: 'd12_east_lane', label: '听雨静谧窄巷', pos: [10.4, 1.78, 42.0], target: [32.0, 2.6, 42.0], fov: 54 },
+  { id: 'd14_bookshop_vinyl', label: '静雨旧书与黑胶', pos: [-4.6, 1.72, -11.2], target: [-13.5, 1.85, -14.8], fov: 58 },
+  { id: 'd15_vehicles_closeup', label: '近未来车辆近景', pos: [15.4, 1.55, 46.8], target: [19.8, 0.95, 43.8], fov: 50 },
 ];
 
 export type NamedNPCId = 'master_lin' | 'barista_nora' | 'mechanic_kai';

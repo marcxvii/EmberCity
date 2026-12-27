@@ -25,87 +25,124 @@ import {
 } from 'three/tsl';
 
 /**
- * Rainy Urban Twilight Sky Dome for Tide District:
- * Deep indigo zenith -> slate violet-blue cloud decks -> soft warm-mauve urban light dome glow
- * and luminous misty corridor behind the Cathedral spires to the North (-Z).
+ * Dreamy Nivalis x Journey Twilight-Night Sky Dome:
+ * Deep sapphire zenith -> indigo-violet cloud decks -> soft dusky rose-lavender horizon haze
+ * + luminous cool-gold corridor glow behind the Cathedral spires to the North (-Z).
  */
 export function createDistrictSkyDomeMaterial() {
   const mat = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false });
   const dir = normalize(positionWorld);
   const elev = clamp(dir.y.mul(0.95).add(0.06), 0.0, 1.0);
 
-  const t = time.mul(0.012);
+  const t = time.mul(0.010);
   const cUV = vec2(
-    dir.x.mul(2.8).div(max(float(0.20), elev.add(0.14))).add(t),
-    dir.z.mul(2.4).div(max(float(0.22), elev.add(0.14))),
+    dir.x.mul(2.6).div(max(float(0.20), elev.add(0.14))).add(t),
+    dir.z.mul(2.2).div(max(float(0.22), elev.add(0.14))),
   );
-  const c1 = sin(cUV.x.mul(1.9).add(sin(cUV.y.mul(1.4).add(t.mul(1.8))))).mul(0.5).add(0.5);
-  const c2 = cos(cUV.x.mul(3.2).sub(cUV.y.mul(2.1)).sub(t.mul(1.3))).mul(0.5).add(0.5);
-  const cloud = smoothstep(0.30, 0.85, c1.mul(0.58).add(c2.mul(0.42)))
+  const c1 = sin(cUV.x.mul(1.8).add(sin(cUV.y.mul(1.4).add(t.mul(1.6))))).mul(0.5).add(0.5);
+  const c2 = cos(cUV.x.mul(3.1).sub(cUV.y.mul(2.0)).sub(t.mul(1.2))).mul(0.5).add(0.5);
+  const cloud = smoothstep(0.28, 0.86, c1.mul(0.58).add(c2.mul(0.42)))
     .mul(smoothstep(0.03, 0.24, elev))
-    .mul(smoothstep(0.92, 0.34, elev));
+    .mul(smoothstep(0.92, 0.30, elev));
 
-  const zenith = vec3(0.014, 0.028, 0.088);
-  const midBlue = vec3(0.048, 0.078, 0.195);
-  const horizonSlate = vec3(0.16, 0.18, 0.32);
-  const cityAmberGlow = vec3(0.28, 0.18, 0.24);
+  const zenith = vec3(0.015, 0.028, 0.095);
+  const midBlue = vec3(0.058, 0.082, 0.215);
+  const horizonViolet = vec3(0.18, 0.16, 0.31);
+  const duskRose = vec3(0.32, 0.17, 0.25);
 
-  let col = mix(horizonSlate, midBlue, smoothstep(0.02, 0.36, elev));
+  let col = mix(horizonViolet, midBlue, smoothstep(0.02, 0.36, elev));
   col = mix(col, zenith, smoothstep(0.32, 0.90, elev));
-  col = mix(col, vec3(0.20, 0.26, 0.44), cloud.mul(0.38));
+  // Soft backlit twilight lavender/rose cloud underlighting (Nivalis Ref 2 — restrained & poetic!)
+  col = mix(col, vec3(0.24, 0.21, 0.38), cloud.mul(0.40));
+  col = col.add(duskRose.mul(cloud).mul(smoothstep(0.42, 0.06, elev)).mul(0.26));
 
-  const cathAlign = pow(clamp(dot(dir, normalize(vec3(0.0, 0.10, -1.0))), 0.0, 1.0), float(2.8));
-  col = col.add(vec3(0.24, 0.22, 0.34).mul(cathAlign).mul(smoothstep(0.46, 0.02, elev)).mul(0.40));
-  col = col.add(cityAmberGlow.mul(smoothstep(0.26, 0.0, elev)).mul(0.24));
+  const cathAlign = pow(clamp(dot(dir, normalize(vec3(0.0, 0.11, -1.0))), 0.0, 1.0), float(2.6));
+  col = col.add(vec3(0.28, 0.26, 0.42).mul(cathAlign).mul(smoothstep(0.48, 0.02, elev)).mul(0.42));
+  col = col.add(vec3(0.24, 0.16, 0.22).mul(smoothstep(0.22, 0.0, elev)).mul(0.20));
 
-  const sg = floor(vec2(dir.x.mul(170.0), dir.y.mul(110.0)));
-  const sf = fract(vec2(dir.x.mul(170.0), dir.y.mul(110.0))).sub(0.5);
+  const sg = floor(vec2(dir.x.mul(180.0), dir.y.mul(115.0)));
+  const sf = fract(vec2(dir.x.mul(180.0), dir.y.mul(115.0))).sub(0.5);
   const sh = fract(sin(dot(sg, vec2(127.1, 311.7))).mul(43758.5453));
   const dotMask = smoothstep(0.24, 0.04, length(sf));
-  const star = step(0.9965, sh).mul(dotMask).mul(smoothstep(0.30, 0.72, elev)).mul(float(1.0).sub(cloud.mul(0.85)));
-  col = col.add(vec3(0.82, 0.88, 1.0).mul(star.mul(0.42)));
+  const star = step(0.9962, sh).mul(dotMask).mul(smoothstep(0.28, 0.72, elev)).mul(float(1.0).sub(cloud.mul(0.85)));
+  col = col.add(vec3(0.86, 0.90, 1.0).mul(star.mul(0.48)));
 
   mat.colorNode = col;
   return mat;
 }
 
 /**
- * Rain-Damp Asphalt Road Shader (RESTRAINED, ORGANIC — NO polka-dot circles, NO pure mirror!).
- * Smooth multi-octave puddle patches modulate roughness from damp aggregate (0.76)
- * to sleek shallow rainwater pools (0.12–0.20) reflecting warm amber lamps & neon accents naturally.
+ * Rain-Damp Asphalt Road Shader (RESTRAINED & REAL — NO solid blue glow strip!):
+ * Deep charcoal-slate aggregate modulated by multi-scale organic puddles (roughness 0.78 <-> 0.12)
+ * so streetlamps, ramen warmth & headlights naturally gleam across dark wet puddles!
  */
 export function createWetAsphaltMaterial(map: THREE.Texture, roughMap: THREE.Texture, norMap: THREE.Texture) {
   const mat = new THREE.MeshStandardNodeMaterial({
     map,
-    color: 0x3b4252,
+    color: 0x1d212b,
     roughnessMap: roughMap,
     normalMap: norMap,
-    normalScale: new THREE.Vector2(0.55, 0.55),
-    metalness: 0.12,
+    normalScale: new THREE.Vector2(0.58, 0.58),
+    metalness: 0.08,
   });
 
   const wp = positionWorld.xz;
-  // Multi-scale organic puddle blobs (stretched slightly along road flow Z!)
-  const w1 = sin(wp.x.mul(0.46).add(sin(wp.y.mul(0.15)).mul(1.8))).mul(0.5).add(0.5);
-  const w2 = cos(wp.y.mul(0.21).sub(wp.x.mul(0.32)).add(cos(wp.x.mul(0.62)))).mul(0.5).add(0.5);
-  const w3 = sin(wp.x.mul(1.12).add(wp.y.mul(0.75))).mul(0.5).add(0.5);
-  const puddleNoise = w1.mul(0.48).add(w2.mul(0.34)).add(w3.mul(0.18));
-  const puddle = smoothstep(0.46, 0.74, puddleNoise);
+  const w1 = sin(wp.x.mul(0.48).add(sin(wp.y.mul(0.16)).mul(1.9))).mul(0.5).add(0.5);
+  const w2 = cos(wp.y.mul(0.22).sub(wp.x.mul(0.35)).add(cos(wp.x.mul(0.64)))).mul(0.5).add(0.5);
+  const w3 = sin(wp.x.mul(1.18).add(wp.y.mul(0.72))).mul(0.5).add(0.5);
+  const puddleNoise = w1.mul(0.46).add(w2.mul(0.36)).add(w3.mul(0.18));
+  const puddle = smoothstep(0.50, 0.78, puddleNoise);
 
-  // Delicate non-periodic elongated wet sheen (ZERO diamond checkerboard moire at shallow angles!)
-  const streak = sin(wp.x.mul(1.15).add(wp.y.mul(0.32)).add(time.mul(0.45)))
-    .mul(cos(wp.y.mul(0.48).sub(wp.x.mul(0.65))))
+  const ripple = sin(wp.x.mul(1.25).add(wp.y.mul(0.36)).add(time.mul(0.45)))
+    .mul(cos(wp.y.mul(0.52).sub(wp.x.mul(0.68))))
     .mul(0.5)
     .add(0.5);
 
-  mat.roughnessNode = mix(float(0.76), float(0.11).add(streak.mul(0.05)), puddle);
-  // Subtle damp asphalt ambient sheen (soft indigo sky + gentle amber street warmth)
-  mat.emissiveNode = vec3(0.018, 0.028, 0.054).mul(puddle).add(vec3(0.022, 0.020, 0.036).mul(streak.mul(puddle).mul(0.34)));
+  mat.roughnessNode = mix(float(0.82), float(0.18).add(ripple.mul(0.05)), puddle);
+  mat.emissiveNode = vec3(0.005, 0.007, 0.013).mul(puddle).add(vec3(0.008, 0.007, 0.012).mul(ripple.mul(puddle).mul(0.30)));
   return mat;
 }
 
 /**
- * Rain-Damp Sidewalk & Cobblestone Material (tactile, matte wet stone with natural sheen variation).
+ * Dreamy Atmospheric Background Skyline Shader (kills pitch-black yellow-square confetti in d08/d09/d10!):
+ * Deep slate indigo-violet body fading into twilight mist with sleek horizontal office glass strips.
+ */
+export function createDistrictSkylineMaterial(baseHex = 0x1b2644, litDensity = 0.22) {
+  const mat = new THREE.MeshStandardNodeMaterial({
+    color: baseHex,
+    roughness: 0.62,
+    metalness: 0.30,
+  });
+
+  const wp = positionWorld;
+  const nw = normalize(normalWorld);
+  const horiz = mix(wp.x, wp.z, smoothstep(0.4, 0.6, abs(nw.x)));
+  const isSide = float(1.0).sub(smoothstep(0.55, 0.85, abs(nw.y)));
+
+  // Sleek wide architectural curtain-wall bands instead of harsh square confetti!
+  const cellUV = vec2(horiz.mul(0.28), wp.y.mul(0.32));
+  const cellID = floor(cellUV);
+  const f = fract(cellUV);
+
+  const winBand = smoothstep(0.26, 0.34, f.y).mul(smoothstep(0.74, 0.66, f.y));
+  const paneGap = smoothstep(0.06, 0.12, f.x).mul(smoothstep(0.94, 0.88, f.x));
+  const rnd = fract(sin(dot(cellID, vec2(127.1, 311.7))).mul(43758.5453));
+  const floorMood = fract(sin(cellID.y.mul(23.17)).mul(43758.5453));
+  const lit = step(float(1.0).sub(litDensity).sub(floorMood.mul(0.14)), rnd);
+
+  const hue = fract(sin(dot(cellID, vec2(269.5, 183.3))).mul(43758.5453));
+  let winCol = mix(vec3(0.96, 0.70, 0.42), vec3(0.52, 0.74, 0.94), step(0.58, hue));
+  winCol = mix(winCol, vec3(0.36, 0.76, 0.78), step(0.84, hue));
+
+  const softGrad = smoothstep(0.22, 0.80, f.y).mul(0.40).add(0.60);
+  const unlit = vec3(0.040, 0.062, 0.125).mul(winBand).mul(paneGap).mul(isSide);
+  const hLift = smoothstep(-2.0, 75.0, wp.y).mul(0.38).add(0.62);
+  mat.emissiveNode = unlit.add(winCol.mul(winBand).mul(paneGap).mul(isSide).mul(lit).mul(softGrad).mul(0.56)).mul(hLift);
+  return mat;
+}
+
+/**
+ * Rain-Damp Sidewalk, Herringbone Alley & Plaza Paver Material.
  */
 export function createWetStoneMaterial(
   map: THREE.Texture,
@@ -119,8 +156,8 @@ export function createWetStoneMaterial(
     color: tintHex,
     roughnessMap: roughMap,
     normalMap: norMap,
-    normalScale: new THREE.Vector2(0.58, 0.58),
-    metalness: 0.05,
+    normalScale: new THREE.Vector2(0.62, 0.62),
+    metalness: 0.06,
   });
   const wp = positionWorld.xz;
   const n = sin(wp.x.mul(0.36).add(cos(wp.y.mul(0.24)))).mul(cos(wp.y.mul(0.28))).mul(0.5).add(0.5);
@@ -130,10 +167,49 @@ export function createWetStoneMaterial(
 }
 
 /**
- * Custom TSL Stylized Residential Upper-Story Window Shader!
- * Replaces dead pitch-black `#000000` window voids across the entire district with living
- * apartments: ~44% warmly lit (curtains, Venetian blinds, ceiling light falloff, amber/peach/
- * ivory/muted sage-teal/dusky rose variety) + ~56% twilight-indigo reflective glass!
+ * Painterly Alpha-Cutout Botanical Foliage Shader (for Zelkova, Ornamental, Blossom & Fan Palms!):
+ * Gentle night breeze sway + soft cool-emerald sky bounce so canopies NEVER collapse into black blobs.
+ */
+export function createBotanicalFoliageMaterial(map: THREE.Texture, tintHex = 0xffffff, emissiveHex = 0x162824, emissiveAmt = 0.22) {
+  const mat = new THREE.MeshStandardNodeMaterial({
+    map,
+    color: tintHex,
+    alphaTest: 0.40,
+    roughness: 0.84,
+    metalness: 0.02,
+    side: THREE.DoubleSide,
+  });
+  mat.emissiveNode = vec3(
+    ((emissiveHex >> 16) & 255) / 255,
+    ((emissiveHex >> 8) & 255) / 255,
+    (emissiveHex & 255) / 255,
+  ).mul(emissiveAmt);
+  return mat;
+}
+
+/**
+ * Soft Volumetric Light Shaft Material (Cathedral searchlights, alley lantern haze — Ref 6!).
+ */
+export function createLightShaftMaterial(colorHex: number, opacity = 0.14) {
+  const mat = new THREE.MeshBasicNodeMaterial({
+    transparent: true,
+    opacity,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    fog: false,
+  });
+  const v = uv();
+  const horiz = smoothstep(0.0, 0.46, v.x).mul(smoothstep(1.0, 0.54, v.x));
+  const vert = smoothstep(0.0, 0.20, v.y).mul(smoothstep(1.0, 0.08, v.y));
+  const c = new THREE.Color(colorHex);
+  mat.colorNode = vec3(c.r, c.g, c.b).mul(horiz.mul(vert).mul(1.35));
+  mat.opacityNode = horiz.mul(vert).mul(opacity);
+  return mat;
+}
+
+/**
+ * Stylized Residential Upper-Story Window Shader (cozy varied amber/peach/teal/rose interiors!).
  */
 export function createResidentialWindowMaterial() {
   const mat = new THREE.MeshStandardNodeMaterial({
@@ -146,8 +222,7 @@ export function createResidentialWindowMaterial() {
   const nw = normalize(normalWorld);
   const horiz = mix(wp.x, wp.z, smoothstep(0.4, 0.6, abs(nw.x)));
 
-  // Aligned closely with district_lib window spacing (~2.8m wide, ~3.4m floor height)
-  const cellUV = vec2(horiz.mul(0.37), wp.y.mul(0.30));
+  const cellUV = vec2(horiz.mul(0.36), wp.y.mul(0.30));
   const cellID = floor(cellUV);
   const f = fract(cellUV);
 
@@ -155,32 +230,27 @@ export function createResidentialWindowMaterial() {
   const hue = fract(sin(dot(cellID, vec2(269.5, 183.3))).mul(43758.5453));
   const curSeed = fract(sin(dot(cellID, vec2(419.2, 71.9))).mul(43758.5453));
 
-  const isLit = step(0.74, rnd); // ~26% quiet softly lit rooms (+ ~25% TD_Win_Warm/Soft/Cool = ~48% total!)
-  // Gentle ceiling-light gradient + soft side curtain folds + optional half-lowered blinds
+  const isLit = step(0.72, rnd);
   const ceiling = smoothstep(0.05, 0.92, f.y).mul(0.55).add(0.45);
   const curtains = mix(float(0.42), float(1.0), clamp(smoothstep(0.10, 0.28, abs(f.x.sub(0.5))).add(step(0.55, curSeed)), 0.0, 1.0));
   const blinds = smoothstep(0.52, 0.90, f.y).mul(step(0.62, curSeed)).mul(0.55);
   const mullion = smoothstep(0.02, 0.05, abs(f.x.sub(0.5)));
 
-  // Warm cozy Stray/Cyberpunk apartment palette
-  let litCol = mix(vec3(0.95, 0.56, 0.24), vec3(1.0, 0.76, 0.46), fract(hue.mul(3.1)));
-  litCol = mix(litCol, vec3(0.32, 0.68, 0.72), step(0.78, hue));
-  litCol = mix(litCol, vec3(0.84, 0.44, 0.54), step(0.92, hue));
+  let litCol = mix(vec3(0.96, 0.58, 0.26), vec3(1.0, 0.78, 0.48), fract(hue.mul(3.1)));
+  litCol = mix(litCol, vec3(0.34, 0.72, 0.74), step(0.78, hue));
+  litCol = mix(litCol, vec3(0.86, 0.46, 0.56), step(0.92, hue));
 
-  // Unlit windows softly reflect indigo night sky instead of pure dead black!
   const skyGrad = smoothstep(0.15, 0.85, f.y).mul(0.55).add(0.45);
-  const darkReflect = vec3(0.052, 0.085, 0.165).mul(skyGrad);
+  const darkReflect = vec3(0.056, 0.088, 0.175).mul(skyGrad);
 
   const glow = litCol.mul(ceiling).mul(curtains).mul(float(1.0).sub(blinds)).mul(mullion.mul(0.35).add(0.65));
-  mat.emissiveNode = mix(darkReflect, glow.mul(0.66), isLit);
+  mat.emissiveNode = mix(darkReflect, glow.mul(0.68), isLit);
   mat.colorNode = mix(vec3(0.08, 0.12, 0.21), litCol.mul(0.24), isLit);
   return mat;
 }
 
 /**
- * Custom TSL Stylized Shopfront & Residential Interior Depth Shader!
- * Eliminates flat pale-cream lightbox blocks: rich shadowed interior falloff, dark shelf/booth
- * silhouettes, warm pendant pools, frosted lower glass & tasteful varied shop neon accents!
+ * Stylized Shopfront & Ground-Level Interior Depth Shader (warm pendant cones + shelves + wainscot).
  */
 export function createShopfrontMaterial(seedOffset = 0.0, litChance = 0.68) {
   const mat = new THREE.MeshStandardNodeMaterial({
@@ -193,7 +263,6 @@ export function createShopfrontMaterial(seedOffset = 0.0, litChance = 0.68) {
   const nw = normalize(normalWorld);
   const horiz = mix(wp.x, wp.z, smoothstep(0.4, 0.6, abs(nw.x)));
 
-  // Per-bay 3.0m architectural room cell in world space
   const cellUV = vec2(horiz.mul(0.34).add(seedOffset), wp.y.mul(0.31));
   const cellID = floor(cellUV);
   const f = fract(cellUV);
@@ -202,21 +271,19 @@ export function createShopfrontMaterial(seedOffset = 0.0, litChance = 0.68) {
   const hue = fract(sin(dot(cellID, vec2(269.5, 183.3))).mul(43758.5453));
   const isLit = step(float(1.0).sub(litChance), rnd);
 
-  // Distinct warm ceiling pendant cones + deep dark room edges + shelf/bottle silhouettes!
   const pendantA = smoothstep(0.68, 0.08, length(vec2(f.x.sub(0.32).mul(1.45), f.y.sub(0.72).mul(1.35))));
   const pendantB = smoothstep(0.68, 0.08, length(vec2(f.x.sub(0.72).mul(1.5), f.y.sub(0.70).mul(1.35))));
   const pool = max(pendantA, pendantB);
   const shelf1 = smoothstep(0.03, 0.07, abs(f.y.sub(0.34)));
   const shelf2 = smoothstep(0.02, 0.06, abs(f.y.sub(0.54)));
   const verticalPosts = smoothstep(0.04, 0.12, abs(fract(f.x.mul(3.0)).sub(0.5)));
-  const wainscot = smoothstep(0.16, 0.24, f.y); // dark timber lower shop edge
+  const wainscot = smoothstep(0.16, 0.24, f.y);
   const blinds = smoothstep(0.76, 0.94, f.y).mul(0.52);
   const edgeVig = smoothstep(0.0, 0.22, f.x).mul(smoothstep(1.0, 0.78, f.x)).mul(0.62).add(0.38);
 
-  // Rich saturated shop palette (izakaya amber, wine terracotta, tea jade, dusk indigo!)
-  let roomCol = mix(vec3(0.96, 0.56, 0.22), vec3(1.0, 0.72, 0.36), fract(hue.mul(3.7)));
-  roomCol = mix(roomCol, vec3(0.28, 0.68, 0.68), step(0.72, hue));
-  roomCol = mix(roomCol, vec3(0.82, 0.38, 0.48), step(0.88, hue));
+  let roomCol = mix(vec3(0.96, 0.56, 0.22), vec3(1.0, 0.74, 0.38), fract(hue.mul(3.7)));
+  roomCol = mix(roomCol, vec3(0.30, 0.70, 0.70), step(0.72, hue));
+  roomCol = mix(roomCol, vec3(0.84, 0.40, 0.50), step(0.88, hue));
 
   const interior = roomCol
     .mul(pool.mul(0.88).add(0.22))
@@ -233,22 +300,16 @@ export function createShopfrontMaterial(seedOffset = 0.0, litChance = 0.68) {
   return mat;
 }
 
-/**
- * Subtle animated digital billboard shader (tasteful scanline shimmer + slight breathing pulse).
- */
 export function createAnimatedBillboardMaterial(tex: THREE.Texture) {
   const mat = new THREE.MeshBasicNodeMaterial({ toneMapped: false });
   const v = uv();
   const s = texture(tex, v);
   const scan = sin(v.y.mul(220.0).sub(time.mul(1.8))).mul(0.04).add(0.96);
   const breath = sin(time.mul(0.7)).mul(0.05).add(0.96);
-  mat.colorNode = s.rgb.mul(scan).mul(breath).mul(1.06);
+  mat.colorNode = s.rgb.mul(scan).mul(breath).mul(1.04);
   return mat;
 }
 
-/**
- * Soft glowing architectural sign NodeMaterial (readable crisp letters without harsh bloom bleed).
- */
 export function createSignMaterial(tex: THREE.Texture, strength = 1.24) {
   const mat = new THREE.MeshBasicNodeMaterial({ toneMapped: true });
   const s = texture(tex, uv());

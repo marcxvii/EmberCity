@@ -106,3 +106,23 @@
 - **TSL 着色器**：`src/district/districtShaders.ts`（雨夜天穹、多尺度有机湿润沥青与局部积水 shader、湿润花岗岩与石板地砖、具有室内层次深度的程序化商铺橱窗着色器、动态广告扫描线）。
 - **交通与 NPC**：`src/district/DistrictTraffic.ts`（主街双向复古科幻轿车/厢式车与高架轻轨电车）；`src/district/DistrictNPCs.ts`（复用 Quaternius CC0 骨骼人物与 UAL 动画库，24 位差异化市民含 3 位可交互具名角色与雨伞行人）。
 - **空间音频**：`src/district/DistrictAudio.ts`（区域动态低通雨声、远景交通低频、HRTF 定位面摊煮汤声、咖啡馆温暖爵士钢琴、高架步道风声，以及复用 Wikimedia CC0/PD 钟声与夜风录音）。
+
+---
+
+## 7. 第三阶段补充《城市街区专项美术重制》新增 CC0 与原创资产
+
+完整清单见 `docs/overhaul_assets_manifest.json`（均经许可证核验，允许免费商用与再分发）：
+
+### 7.1 Poly Haven 新增 CC0 PBR 贴图与 3D 资产（CC0 1.0 Public Domain）
+- **PBR 贴图（1K）**：`clay_roof_tiles_02`、`grey_roof_tiles_02`、`japanese_cedar_planks`、`japanese_wooden_wall`、`herringbone_pavement_02`、`patterned_concrete_pavers_02`、`japanese_stone_wall`、`dark_wooden_planks`
+- **街道/小巷/建筑细节 3D 模型**：`exterior_aircon_unit`、`modular_fire_escape`、`modular_airduct_circular_01`、`trashbag`、`barrel_stove`、`wooden_lantern_01`、`planter_box_01`、`caged_hanging_light`、`street_lamp_02`
+- **商铺/面馆/咖啡馆/书店/工坊 3D 模型**：`tool_cart`、`worn_metal_rack`、`old_tyre`、`spray_paint_bottles`、`tire_pump`、`wooden_bookshelf_worn`、`boombox`、`croissant`、`carrot_cake`、`brass_pot_01`、`wooden_bowl_01`、`chinese_stool`、`wine_bottles_01`、`CoffeeCart_01`、`bar_chair_round_01`
+
+### 7.2 Quaternius CC0 科幻与自然道具（CC0 1.0 Public Domain）
+- 来源镜像：`trebeljahr/quaternius-showcase`（原始作者 Quaternius）：`cyberpunk_pack/Antenna_2.glb`、`TV_2.glb`、`Computer.glb`、`Tank.glb`、`nature_pack/PalmTree_1.glb`
+
+### 7.3 原创 Blender 精雕资产与程序化植物贴图（项目自有）
+- **近未来流线概念车**：`blender/scripts/build_vehicles_hero.py` → `public/models/vehicles/`（`car_wedge_silver.glb`、`car_wedge_copper.glb`、`car_aero_indigo.glb`、`car_shuttle_ivory.glb`）
+- **分支透明叶片簇风格化树木与棕榈**：`blender/scripts/build_trees_hero.py` + `scripts/gen_foliage_and_textures.py` → `public/models/trees/`（`tree_zelkova.glb`、`tree_ornamental.glb`、`tree_blossom.glb`、`tree_palm_fan.glb`）
+- **平滑法线 NPC 重导出**：`blender/scripts/build_npcs_v2.py` → `public/models/npc/animated/*.glb`（保留 UAL 骨骼动画与交互，消除硬质三角面反光）
+- **潮汐街区四大建筑语言 + 东方双层拉面亭 + 艺术装饰星盘广场**：`blender/scripts/district_lib.py`、`blender/scripts/build_district_full.py` → `public/models/district_*.glb`

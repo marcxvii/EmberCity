@@ -184,23 +184,33 @@ export function createAstrolabeClockTexture(): THREE.CanvasTexture {
   return finalize(c);
 }
 
-/** Crisp crimson Ramen Stall cloth noren banner! */
+/** Authentic dark-indigo Ramen Pavilion cloth noren banner with woven texture (Ref 3 & 4!). */
 export function createRamenNorenTexture(glyph: string): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(256, 256);
-  ctx.fillStyle = '#8e2c24';
+  const bg = ctx.createLinearGradient(0, 0, 0, 256);
+  bg.addColorStop(0, '#1e2c48');
+  bg.addColorStop(1, '#141f34');
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 256, 256);
-  // Subtle fabric weave
-  ctx.fillStyle = 'rgba(0,0,0,0.08)';
-  for (let y = 0; y < 256; y += 6) ctx.fillRect(0, y, 256, 2);
-  // Cream border motif
-  ctx.strokeStyle = '#f2dec0';
-  ctx.lineWidth = 8;
+  // Tactile horizontal linen weave
+  ctx.fillStyle = 'rgba(255,245,220,0.04)';
+  for (let y = 0; y < 256; y += 5) ctx.fillRect(0, y, 256, 2);
+  ctx.fillStyle = 'rgba(0,0,0,0.12)';
+  for (let x = 0; x < 256; x += 10) ctx.fillRect(x, 0, 2, 256);
+  // Subtle cream crest circle & vermilion seal border
+  ctx.strokeStyle = 'rgba(242, 222, 186, 0.72)';
+  ctx.lineWidth = 6;
   ctx.strokeRect(18, 22, 220, 212);
+  ctx.strokeStyle = '#c85a48';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(128, 128, 82, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.fillStyle = '#f8ead2';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '700 128px "Microsoft YaHei", serif';
-  ctx.fillText(glyph, 128, 128);
+  ctx.font = '700 116px "Microsoft YaHei", serif';
+  ctx.fillText(glyph, 128, 130);
   return finalize(c);
 }
 

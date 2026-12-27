@@ -57,8 +57,47 @@
   - 行人雨伞改为逐帧追踪 `Hand.R` 骨骼世界坐标并保持竖直倾角，避免悬空脱手。
   - 听雨窄巷（`d12`）补充横跨灯笼串、门灯灯罩与厢式车尾门雨刷/镀铬把手/尾灯框细节。
 
-## 7. 已知局限与后续可打磨项
-- `district_buildings.glb` 露出高层窗玻璃与横竖窗棂后增至约 `18.9 MB`，主街与天桥最复杂视角（`d01`/`d08`/`d06`）在 2560×1440 下为 `41–53 FPS`（其余 9 个视角 `62–101 FPS`）；后续可通过背面立面剔除、窗户合批降面或 Meshopt/LOD 将全视角重新推回 60+ FPS。
-- 58F 公寓窗外近景建筑（`src/scene/buildCity.ts`）仍采用程序化阶梯高楼轮廓，后续可将潮汐街区真实屋顶层直接映射至窗外俯瞰视图以提升空间俯视一致性。
-- 东侧高架玻璃观景步道目前主要通过玻璃电梯（按 `E`）上下，后续可补充实景盘旋步行楼梯与更多行人互动表情。
-- 咖啡馆音乐与面摊滋滋声为 Web Audio 实时合成，后续可替换为真实咖啡馆黑胶爵士录音（CC0/CC-BY）与雨棚滴水采样。
+## 8. 第三阶段补充：城市街区专项美术重制（2026-12-27 已验收）
+> 正式技术与美术总纲已写入 [ART_DIRECTION_MASTER.md](ART_DIRECTION_MASTER.md)，Git 恢复点标签：`phase3-pre-art-overhaul`，重制前基线截图保留于 `tests/screenshots/baseline_before/`。
+
+### 8.1 核心重制内容
+- **四大差异化建筑语言**（`blender/scripts/district_lib.py` v2 + `build_district_full.py` v2）：`modern_commercial`（银灰竖向格栅与玻璃幕墙）、`eastern_residential`（砖墙/暖灰泥 + 青灰瓦檐 + 阳台花箱 + 空调管线）、`near_future_tech`（斜切钛灰面板 + 错落带窗 + 琥珀结构灯缝）、`historic_masonry`（古典石窗眉/拱心石 + 铸铁阳台 + 檐口线脚）。剔除不可见背面窗细节后 `district_buildings.glb` 由 **18.47 MB 降至 6.93 MB（-62%）**。
+- **五家代表性商铺**：
+  1. **潮汐深夜面屋**（双层东方木构瓦顶亭台、二层暖光障子窗、靛青织纹暖帘 `潮 汐 深 夜 麺`、三层瓷碗蒸笼清酒架、汤锅与拉面、竹骨灯笼、樱花树衬景）。
+  2. **微光咖啡馆**（双头意式咖啡机、玻璃糕点柜内含 CC0 `croissant` / `carrot_cake`、北窗外望见暖灯书店砖墙、东窗望见星盘钟与棕榈树）。
+  3. **静雨书店·唱片**（新增主街开放橱窗，`wooden_bookshelf_worn` 满排彩色精装书与黑胶海报、`boombox` 复古音响、木檐瓦顶、街头黑板立牌）。
+  4. **星潮 24H 便利店**（发光冷饮柜矩阵、分类吊牌、零食货架、双台 3D 贩卖机与镂空周转筐）。
+  5. **余烬工坊**（新增 CC0 `tool_cart`、`worn_metal_rack`、`old_tyre` 轮胎堆、`spray_paint_bottles`、`tire_pump`、`barrel_stove` 及复古配送踏板车）。
+- **车辆 / 植被 / NPC 全面替换**：
+  - **车辆**（`public/models/vehicles/`）：4 款参考图 5 风格的 Blender 折面流线近未来概念车（`car_wedge_silver` / `car_wedge_copper` / `car_aero_indigo` / `car_shuttle_ivory`），含多辐合金轮毂旋转、暗色座舱、LED 刀锋灯带及静态车体材质合批。
+  - **植被**（`public/models/trees/`）：彻底移除多面体球体树，改为分支树干 + 透明叶片簇贴图（`tree_zelkova`、`tree_ornamental`、`tree_blossom`）与弯曲羽叶扇棕榈（`tree_palm_fan`）。
+  - **NPC**（`blender/scripts/build_npcs_v2.py`）：世界空间阈值焊接重复顶点 + 平滑法线 + 60° 边缘保留（消除硬质三角面反光且保留裙摆/手指轮廓），角色文件体积减半（~556–603 KB），完整保留 UAL 骨骼动画、落座、寻路与交互。
+- **场景 C 下沉星盘广场与大教堂远眺**：移除遮挡中轴的旧门拱，改为更宽的双柱艺术装饰灯塔、同心圆黄铜/青色镶嵌铺装环、放射步道、照明阶梯立面、两侧发光艺术广告牌、羽叶棕榈阵、双侧钴蓝/暖金体积光束及完整连续的北侧地面与天际线。
+- **光影与大气透视**：暮紫靛蓝与微玫云层天穹、去除了过亮蓝条的暗炭湿润沥青路面、全新低频带状远景天际线着色器（`createDistrictSkylineMaterial`）、全量应用 8 套新增 Poly Haven 1K PBR 贴图（`grey_roof_tiles_02`、`herringbone_pavement_02`、`patterned_concrete_pavers_02`、`japanese_cedar_planks`、`dark_wooden_planks`、`japanese_stone_wall` 等）。
+
+### 8.2 2560×1440 RTX 5060 Laptop GPU 最终实测（`2k_final_*.png`）
+- `CONSOLE_ERRORS=0`；`WALK_TEST`（`Z: 56.0 → 53.78`）通过；`JUMP_TEST`（`peakY=2.69`）通过；`PURCHASE_TEST`（`¥80 → ¥68`）通过。
+- **10 次跨场景切换（公寓 ↔ 潮汐街区 ↔ 大教堂）**：`geometries` 恒定 `1932`、`textures` 恒定 `756`、`jsHeapMB` 稳定于 `371–400 MB`，零泄漏。
+
+| 视角 | 最终 FPS (2560×1440) | Draw Calls | Triangles |
+| --- | ---: | ---: | ---: |
+| `2k_final_d01_main_street_hero` | 42 | 2,331 | 5,916,546 |
+| `2k_final_d02_sidewalk_fpv` | 45 | 1,748 | 5,515,818 |
+| `2k_final_d03_ramen_stall` | 64 | 999 | 5,037,159 |
+| `2k_final_d04_cafe_interior` | 55 | 1,191 | 5,179,277 |
+| `2k_final_d05_repair_station` | 100 | 598 | 3,717,029 |
+| `2k_final_d06_west_alley` | 45 | 1,817 | 5,567,676 |
+| `2k_final_d07_pocket_plaza` | 90 | 567 | 1,336,853 |
+| `2k_final_d08_skywalk_night` | 41 | 1,983 | 5,123,604 |
+| `2k_final_d09_cathedral_vista` | 108 | 602 | 1,277,627 |
+| `2k_final_d10_sunken_plaza` | 92 | 588 | 1,271,197 |
+| `2k_final_d11_lobby_elevator` | 97 | 437 | 2,674,263 |
+| `2k_final_d12_east_lane` | 99 | 634 | 3,151,125 |
+| `2k_final_d14_bookshop_vinyl` | 82 | 819 | 1,718,599 |
+| `2k_final_d15_vehicles_closeup` | 100 | 643 / 678 | 3,204,672 |
+
+### 8.3 如实记录的当前局限
+- 最复杂的主街/天桥/小巷远景视角（`d01` / `d02` / `d06` / `d08`）在 2560×1440 下实测为 **41–45 FPS**（1080p 下 `d01=54, d02=63, d06=57, d08=63`），其余 10 个视角在 2560×1440 下为 **55–108 FPS**。主要瓶颈是场景内新增 Poly Haven 道具与 24 位骨骼角色多子网格产生的 ~1,750–2,331 Draw Calls（以及主方向光阴影渲染）。后续可通过远景 LOD / 道具减面合批 / 合并 NPC 材质球进一步推回全视角 60+ FPS @ 2K。
+- 58F 公寓窗外远景建筑仍为程序化剪影（未在本轮改动），以保持第一阶段回归稳定性。
+- NPC 基于 Quaternius 骨架通过平滑法线与 60° 边缘保留大幅改善了低模折面感，但近距离面部精细表情（如眨眼、口型、发丝分层）仍受限于开源 CC0 基模拓扑密度。
+- 环境音效目前复用 Web Audio 动态分区低通/定位煮汤声/咖啡馆钢琴与 Wikimedia CC0 钟声夜风录音，若需更强真实质感后续可进一步接入真实 CC0 街道雨棚滴水与爵士黑胶采样。

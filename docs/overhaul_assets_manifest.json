@@ -1,0 +1,301 @@
+[
+  {
+    "id": "clay_roof_tiles_02",
+    "type": "texture",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/clay_roof_tiles_02",
+    "resolution": "1k",
+    "files": {
+      "Diffuse": "textures/district/clay_roof_tiles_02/diffuse.jpg",
+      "Rough": "textures/district/clay_roof_tiles_02/rough.jpg",
+      "nor_gl": "textures/district/clay_roof_tiles_02/nor_gl.jpg"
+    }
+  },
+  {
+    "id": "grey_roof_tiles_02",
+    "type": "texture",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/grey_roof_tiles_02",
+    "resolution": "1k",
+    "files": {
+      "Diffuse": "textures/district/grey_roof_tiles_02/diffuse.jpg",
+      "Rough": "textures/district/grey_roof_tiles_02/rough.jpg",
+      "nor_gl": "textures/district/grey_roof_tiles_02/nor_gl.jpg"
+    }
+  },
+  {
+    "id": "japanese_cedar_planks",
+    "type": "texture",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/japanese_cedar_planks",
+    "resolution": "1k",
+    "files": {
+      "Diffuse": "textures/district/japanese_cedar_planks/diffuse.jpg",
+      "Rough": "textures/district/japanese_cedar_planks/rough.jpg",
+      "nor_gl": "textures/district/japanese_cedar_planks/nor_gl.jpg"
+    }
+  },
+  {
+    "id": "japanese_wooden_wall",
+    "type": "texture",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/japanese_wooden_wall",
+    "resolution": "1k",
+    "files": {
+      "Diffuse": "textures/district/japanese_wooden_wall/diffuse.jpg",
+      "Rough": "textures/district/japanese_wooden_wall/rough.jpg",
+      "nor_gl": "textures/district/japanese_wooden_wall/nor_gl.jpg"
+    }
+  },
+  {
+    "id": "herringbone_pavement_02",
+    "type": "texture",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/herringbone_pavement_02",
+    "resolution": "1k",
+    "files": {
+      "Diffuse": "textures/district/herringbone_pavement_02/diffuse.jpg",
+      "Rough": "textures/district/herringbone_pavement_02/rough.jpg",
+      "nor_gl": "textures/district/herringbone_pavement_02/nor_gl.jpg"
+    }
+  },
+  {
+    "id": "patterned_concrete_pavers_02",
+    "type": "texture",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/patterned_concrete_pavers_02",
+    "resolution": "1k",
+    "files": {
+      "Diffuse": "textures/district/patterned_concrete_pavers_02/diffuse.jpg",
+      "Rough": "textures/district/patterned_concrete_pavers_02/rough.jpg",
+      "nor_gl": "textures/district/patterned_concrete_pavers_02/nor_gl.jpg"
+    }
+  },
+  {
+    "id": "japanese_stone_wall",
+    "type": "texture",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/japanese_stone_wall",
+    "resolution": "1k",
+    "files": {
+      "Diffuse": "textures/district/japanese_stone_wall/diffuse.jpg",
+      "Rough": "textures/district/japanese_stone_wall/rough.jpg",
+      "nor_gl": "textures/district/japanese_stone_wall/nor_gl.jpg"
+    }
+  },
+  {
+    "id": "dark_wooden_planks",
+    "type": "texture",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/dark_wooden_planks",
+    "resolution": "1k",
+    "files": {
+      "Diffuse": "textures/district/dark_wooden_planks/diffuse.jpg",
+      "Rough": "textures/district/dark_wooden_planks/rough.jpg",
+      "nor_gl": "textures/district/dark_wooden_planks/nor_gl.jpg"
+    }
+  },
+  {
+    "id": "exterior_aircon_unit",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/exterior_aircon_unit",
+    "local": "models/polyhaven/exterior_aircon_unit/exterior_aircon_unit_1k.gltf"
+  },
+  {
+    "id": "modular_fire_escape",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/modular_fire_escape",
+    "local": "models/polyhaven/modular_fire_escape/modular_fire_escape_1k.gltf"
+  },
+  {
+    "id": "modular_airduct_circular_01",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/modular_airduct_circular_01",
+    "local": "models/polyhaven/modular_airduct_circular_01/modular_airduct_circular_01_1k.gltf"
+  },
+  {
+    "id": "tool_cart",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/tool_cart",
+    "local": "models/polyhaven/tool_cart/tool_cart_1k.gltf"
+  },
+  {
+    "id": "worn_metal_rack",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/worn_metal_rack",
+    "local": "models/polyhaven/worn_metal_rack/worn_metal_rack_1k.gltf"
+  },
+  {
+    "id": "old_tyre",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/old_tyre",
+    "local": "models/polyhaven/old_tyre/old_tyre_1k.gltf"
+  },
+  {
+    "id": "trashbag",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/trashbag",
+    "local": "models/polyhaven/trashbag/trashbag_1k.gltf"
+  },
+  {
+    "id": "barrel_stove",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/barrel_stove",
+    "local": "models/polyhaven/barrel_stove/barrel_stove_1k.gltf"
+  },
+  {
+    "id": "wooden_lantern_01",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/wooden_lantern_01",
+    "local": "models/polyhaven/wooden_lantern_01/wooden_lantern_01_1k.gltf"
+  },
+  {
+    "id": "wooden_bookshelf_worn",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/wooden_bookshelf_worn",
+    "local": "models/polyhaven/wooden_bookshelf_worn/wooden_bookshelf_worn_1k.gltf"
+  },
+  {
+    "id": "boombox",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/boombox",
+    "local": "models/polyhaven/boombox/boombox_1k.gltf"
+  },
+  {
+    "id": "croissant",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/croissant",
+    "local": "models/polyhaven/croissant/croissant_1k.gltf"
+  },
+  {
+    "id": "carrot_cake",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/carrot_cake",
+    "local": "models/polyhaven/carrot_cake/carrot_cake_1k.gltf"
+  },
+  {
+    "id": "brass_pot_01",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/brass_pot_01",
+    "local": "models/polyhaven/brass_pot_01/brass_pot_01_1k.gltf"
+  },
+  {
+    "id": "wooden_bowl_01",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/wooden_bowl_01",
+    "local": "models/polyhaven/wooden_bowl_01/wooden_bowl_01_1k.gltf"
+  },
+  {
+    "id": "chinese_stool",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/chinese_stool",
+    "local": "models/polyhaven/chinese_stool/chinese_stool_1k.gltf"
+  },
+  {
+    "id": "planter_box_01",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/planter_box_01",
+    "local": "models/polyhaven/planter_box_01/planter_box_01_1k.gltf"
+  },
+  {
+    "id": "wine_bottles_01",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/wine_bottles_01",
+    "local": "models/polyhaven/wine_bottles_01/wine_bottles_01_1k.gltf"
+  },
+  {
+    "id": "spray_paint_bottles",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/spray_paint_bottles",
+    "local": "models/polyhaven/spray_paint_bottles/spray_paint_bottles_1k.gltf"
+  },
+  {
+    "id": "tire_pump",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/tire_pump",
+    "local": "models/polyhaven/tire_pump/tire_pump_1k.gltf"
+  },
+  {
+    "id": "caged_hanging_light",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/caged_hanging_light",
+    "local": "models/polyhaven/caged_hanging_light/caged_hanging_light_1k.gltf"
+  },
+  {
+    "id": "CoffeeCart_01",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/CoffeeCart_01",
+    "local": "models/polyhaven/CoffeeCart_01/CoffeeCart_01_1k.gltf"
+  },
+  {
+    "id": "bar_chair_round_01",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/bar_chair_round_01",
+    "local": "models/polyhaven/bar_chair_round_01/bar_chair_round_01_1k.gltf"
+  },
+  {
+    "id": "street_lamp_02",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://polyhaven.com/a/street_lamp_02",
+    "local": "models/polyhaven/street_lamp_02/street_lamp_02_1k.gltf"
+  },
+  {
+    "id": "quaternius_cyberpunk_pack_Antenna_2.glb",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://github.com/trebeljahr/quaternius-showcase/tree/main/public/glb/cyberpunk_pack",
+    "local": "models/quaternius/cyberpunk_pack/Antenna_2.glb"
+  },
+  {
+    "id": "quaternius_cyberpunk_pack_TV_2.glb",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://github.com/trebeljahr/quaternius-showcase/tree/main/public/glb/cyberpunk_pack",
+    "local": "models/quaternius/cyberpunk_pack/TV_2.glb"
+  },
+  {
+    "id": "quaternius_cyberpunk_pack_Computer.glb",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://github.com/trebeljahr/quaternius-showcase/tree/main/public/glb/cyberpunk_pack",
+    "local": "models/quaternius/cyberpunk_pack/Computer.glb"
+  },
+  {
+    "id": "quaternius_cyberpunk_pack_Tank.glb",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://github.com/trebeljahr/quaternius-showcase/tree/main/public/glb/cyberpunk_pack",
+    "local": "models/quaternius/cyberpunk_pack/Tank.glb"
+  },
+  {
+    "id": "quaternius_nature_pack_PalmTree_1.glb",
+    "type": "model",
+    "license": "CC0 1.0 Public Domain",
+    "source": "https://github.com/trebeljahr/quaternius-showcase/tree/main/public/glb/nature_pack",
+    "local": "models/quaternius/nature_pack/PalmTree_1.glb"
+  }
+]

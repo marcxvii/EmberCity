@@ -57,8 +57,10 @@ node tests/capture_district.mjs  # 第三阶段潮汐街区 13 视角 WebGPU 截
 ```
 
 ## 文档与资产
+- **核心技术与美术总纲（多 Agent 协作基准）**：[docs/ART_DIRECTION_MASTER.md](docs/ART_DIRECTION_MASTER.md)
 - 第一阶段美术方向：[docs/ART_DIRECTION.md](docs/ART_DIRECTION.md)
 - 第二阶段美术方向：[docs/CATHEDRAL_ART_DIRECTION.md](docs/CATHEDRAL_ART_DIRECTION.md)
+- 第三阶段潮汐街区记录：[docs/TIDE_DISTRICT_ART_DIRECTION.md](docs/TIDE_DISTRICT_ART_DIRECTION.md)
 - 资产来源与许可证：[docs/ASSET_LICENSES.md](docs/ASSET_LICENSES.md)
 - Blender 源文件：`blender/ember_city_apartment.blend`、`blender/ember_city_furniture.blend`、`blender/ember_city_cathedral_v2.blend`、`blender/ember_city_tide_district.blend`
 - 多视角 WebGPU 截图：`tests/screenshots/`
