@@ -2,12 +2,13 @@ import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
-export type NPCAnimState = 'Idle' | 'Walk' | 'Sit' | 'Talk' | 'Pray' | 'Interact';
+export type NPCAnimState = 'Idle' | 'Breathe' | 'Walk' | 'SitChair' | 'Talk' | 'Work';
 
 export interface NPCMeta {
   id: string;
   name: string;
   model: string;
+  gender: 'male' | 'female';
   role: 'sister' | 'caretaker' | 'seated' | 'walker' | 'candle' | 'plaza_talk' | 'plaza_walker';
   pos: [number, number, number];
   rotY: number;
@@ -29,14 +30,12 @@ interface ActiveNPC {
   baseY: number;
 }
 
+const BUTT_Y_MALE = 0.458;
+const BUTT_Y_FEMALE = 0.443;
+
 /**
- * Manages 10 cohesive stylized CC0 humanoid NPCs (Quaternius rigged + UAL animations):
- * - Sister Serene (important interactive keeper by the Sanctuary stairs)
- * - Caretaker walking the nave & side aisles
- * - 3 seated praying/contemplating citizens occupying pews
- * - 1 visitor lighting votive candles
- * - 2 slowly strolling visitors inside the cathedral
- * - 2 citizens conversing quietly on the twilight plaza
+ * Commercial-grade Cathedral NPC Manager using MIT Microsoft Rocketbox avatars (`npc_v3`).
+ * Sister Serene, caretaker, seated worshippers grounded flush on pew cushions, candle lighter & plaza visitors!
  */
 export class CathedralNPCManager {
   public readonly group = new THREE.Group();
@@ -53,31 +52,47 @@ export class CathedralNPCManager {
     plazaTalkPair: Array<{ pos: [number, number, number]; rotY: number }>,
     candleSpot: { pos: [number, number, number]; rotY: number },
   ): Promise<void> {
-    this.group.name = 'Cathedral_NPCs';
+    this.group.name = 'Cathedral_NPCs_v3';
 
-    const modelFiles = [
+    const avatarFiles = [
       'sister_serene.glb',
-      'caretaker.glb',
-      'visitor_man_a.glb',
-      'visitor_man_b.glb',
-      'visitor_woman_a.glb',
-      'visitor_woman_b.glb',
-      'visitor_woman_c.glb',
+      'biz_m1.glb',
+      'biz_f2.glb',
+      'f_01.glb',
+      'f_02.glb',
+      'f_07.glb',
+      'm_01.glb',
+      'm_02.glb',
+      'm_08.glb',
     ];
 
-    const cache = new Map<string, { scene: THREE.Object3D; animations: THREE.AnimationClip[] }>();
-    await Promise.all(
-      modelFiles.map(async (f) => {
+    const cache = new Map<string, THREE.Object3D>();
+    const [maleAnimsGltf, femaleAnimsGltf] = await Promise.all([
+      loader.loadAsync('/models/npc_v3/anims_male.glb'),
+      loader.loadAsync('/models/npc_v3/anims_female.glb'),
+      ...avatarFiles.map(async (f) => {
         try {
-          const g = await loader.loadAsync(`/models/npc/animated/${f}`);
-          cache.set(f, { scene: g.scene, animations: g.animations });
+          const g = await loader.loadAsync(`/models/npc_v3/${f}`);
+          cache.set(f, g.scene);
         } catch (err) {
-          console.warn(`NPC model failed: ${f}`, err);
+          console.warn(`Cathedral NPC v3 failed: ${f}`, err);
         }
       }),
-    );
+    ]);
 
-    // Pick 3 distinct pews spread across left/right sides for seated citizens!
+    const clipBanks: Record<'male' | 'female', Partial<Record<NPCAnimState, THREE.AnimationClip>>> = {
+      male: {},
+      female: {},
+    };
+    for (const [gender, gltf] of [['male', maleAnimsGltf], ['female', femaleAnimsGltf]] as const) {
+      for (const clip of gltf.animations) {
+        const key = clip.name as NPCAnimState;
+        if (['Idle', 'Breathe', 'Walk', 'SitChair', 'Talk', 'Work'].includes(key)) {
+          clipBanks[gender][key] = clip;
+        }
+      }
+    }
+
     const seatIndices = [4, 19, 34].filter((idx) => idx < pewSeats.length);
     seatIndices.forEach((i) => this.occupiedSeats.add(i));
 
@@ -86,14 +101,17 @@ export class CathedralNPCManager {
         id: 'sister_serene',
         name: '守灯人 · 瑟琳',
         model: 'sister_serene.glb',
+        gender: 'female',
         role: 'sister',
-        pos: sisterPos,
+        // Stand cleanly on flat tiled crossing floor (Y=1.40) right beside sanctuary stairs — zero ankle clipping!
+        pos: [2.85, 1.40, -39.6],
         rotY: -0.35,
       },
       {
         id: 'caretaker',
         name: '司事',
-        model: 'caretaker.glb',
+        model: 'biz_m1.glb',
+        gender: 'male',
         role: 'caretaker',
         pos: caretakerWps[0],
         rotY: Math.PI,
@@ -103,7 +121,8 @@ export class CathedralNPCManager {
       {
         id: 'visitor_a',
         name: '访客',
-        model: 'visitor_woman_a.glb',
+        model: 'f_07.glb',
+        gender: 'female',
         role: 'walker',
         pos: visitorWps[0],
         rotY: Math.PI,
@@ -113,7 +132,8 @@ export class CathedralNPCManager {
       {
         id: 'visitor_b',
         name: '访客',
-        model: 'visitor_man_b.glb',
+        model: 'm_02.glb',
+        gender: 'male',
         role: 'walker',
         pos: visitorWps[2],
         rotY: 0.0,
@@ -123,24 +143,31 @@ export class CathedralNPCManager {
       {
         id: 'candle_visitor',
         name: '点烛者',
-        model: 'visitor_woman_b.glb',
+        model: 'biz_f2.glb',
+        gender: 'female',
         role: 'candle',
         pos: candleSpot.pos,
         rotY: candleSpot.rotY,
       },
-      ...seatIndices.map((sIdx, k) => ({
-        id: `seated_${k}`,
-        name: '静坐市民',
-        model: k === 0 ? 'visitor_man_a.glb' : k === 1 ? 'visitor_woman_c.glb' : 'visitor_man_b.glb',
-        role: 'seated' as const,
-        pos: [pewSeats[sIdx].pos[0], pewSeats[sIdx].pos[1] - 0.52, pewSeats[sIdx].pos[2] + 0.06] as [number, number, number],
-        rotY: Math.PI, // face toward Apse (-Z)
-        seatIndex: sIdx,
-      })),
+      ...seatIndices.map((sIdx, k) => {
+        const isFemale = k === 1;
+        const buttY = isFemale ? BUTT_Y_FEMALE : BUTT_Y_MALE;
+        return {
+          id: `seated_${k}`,
+          name: '静坐市民',
+          model: k === 0 ? 'm_01.glb' : k === 1 ? 'f_02.glb' : 'm_08.glb',
+          gender: (isFemale ? 'female' : 'male') as 'male' | 'female',
+          role: 'seated' as const,
+          pos: [pewSeats[sIdx].pos[0], pewSeats[sIdx].pos[1] - buttY, pewSeats[sIdx].pos[2] + 0.04] as [number, number, number],
+          rotY: Math.PI,
+          seatIndex: sIdx,
+        };
+      }),
       {
         id: 'plaza_talk_0',
         name: '交谈市民',
-        model: 'visitor_woman_c.glb',
+        model: 'f_01.glb',
+        gender: 'female',
         role: 'plaza_talk',
         pos: plazaTalkPair[0].pos,
         rotY: plazaTalkPair[0].rotY,
@@ -148,7 +175,8 @@ export class CathedralNPCManager {
       {
         id: 'plaza_talk_1',
         name: '交谈市民',
-        model: 'visitor_man_a.glb',
+        model: 'm_08.glb',
+        gender: 'male',
         role: 'plaza_talk',
         pos: plazaTalkPair[1].pos,
         rotY: plazaTalkPair[1].rotY,
@@ -156,7 +184,8 @@ export class CathedralNPCManager {
       {
         id: 'plaza_walker',
         name: '广场旅人',
-        model: 'visitor_woman_a.glb',
+        model: 'f_07.glb',
+        gender: 'female',
         role: 'plaza_walker',
         pos: plazaWalkers[0],
         rotY: 0,
@@ -168,31 +197,29 @@ export class CathedralNPCManager {
     defs.forEach((def, idx) => {
       const src = cache.get(def.model);
       if (!src) return;
-      const cloned = SkeletonUtils.clone(src.scene);
+      const cloned = SkeletonUtils.clone(src);
 
-      // Normalize height naturally (~1.72m average with subtle individuality!)
-      cloned.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(cloned);
-      const sz = new THREE.Vector3();
-      box.getSize(sz);
-      const desiredH = def.role === 'sister' ? 1.68 : 1.66 + (idx % 3) * 0.05;
-      if (sz.y > 0.2) cloned.scale.setScalar(desiredH / sz.y);
-
-      // Soften PBR sheen so stylized clothes look like wool/linen, never plastic!
       cloned.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
-        if (mesh.isMesh) {
-          mesh.castShadow = true;
-          mesh.receiveShadow = true;
-          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          mats.forEach((m) => {
-            const sm = m as THREE.MeshStandardMaterial;
-            if (sm && typeof sm.roughness === 'number') {
-              sm.roughness = Math.max(0.72, sm.roughness);
-              sm.metalness = Math.min(0.15, sm.metalness || 0);
+        if (!mesh.isMesh) return;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        const clonedMats = mats.map((m) => {
+          const sm = (m as THREE.MeshStandardMaterial).clone();
+          if (sm) {
+            sm.roughness = Math.max(0.76, sm.roughness ?? 0.8);
+            sm.metalness = 0.02;
+            if (sm.name?.toLowerCase().includes('hair') || sm.transparent) {
+              sm.alphaTest = 0.42;
+              sm.transparent = false;
+              sm.depthWrite = true;
+              sm.side = THREE.DoubleSide;
             }
-          });
-        }
+          }
+          return sm;
+        });
+        mesh.material = Array.isArray(mesh.material) ? clonedMats : clonedMats[0];
       });
 
       const wrapper = new THREE.Group();
@@ -201,21 +228,18 @@ export class CathedralNPCManager {
       wrapper.rotation.y = def.rotY;
 
       const mixer = new THREE.AnimationMixer(cloned);
+      const bank = clipBanks[def.gender];
       const actions: Partial<Record<NPCAnimState, THREE.AnimationAction>> = {};
-      for (const clip of src.animations) {
-        const key = clip.name as NPCAnimState;
-        if (['Idle', 'Walk', 'Sit', 'Talk', 'Pray', 'Interact'].includes(key)) {
-          actions[key] = mixer.clipAction(clip);
-        }
+      for (const [k, clip] of Object.entries(bank) as Array<[NPCAnimState, THREE.AnimationClip]>) {
+        actions[k] = mixer.clipAction(clip);
       }
 
-      // Initial pose per role, staggered time so NO two NPCs move in sync!
-      let initState: NPCAnimState = 'Idle';
-      if (def.role === 'seated') initState = 'Sit';
+      let initState: NPCAnimState = 'Breathe';
+      if (def.role === 'seated') initState = 'SitChair';
       else if (def.role === 'caretaker' || def.role === 'walker' || def.role === 'plaza_walker') initState = 'Walk';
-      else if (def.role === 'plaza_talk') initState = idx % 2 === 0 ? 'Talk' : 'Idle';
-      else if (def.role === 'candle') initState = 'Interact';
-      else if (def.role === 'sister') initState = 'Idle';
+      else if (def.role === 'plaza_talk') initState = idx % 2 === 0 ? 'Talk' : 'Breathe';
+      else if (def.role === 'candle') initState = 'Work';
+      else if (def.role === 'sister') initState = 'Breathe';
 
       const startAction = actions[initState] || actions.Idle;
       if (startAction) {
@@ -260,11 +284,9 @@ export class CathedralNPCManager {
 
   update(dt: number, playerPos: THREE.Vector3, talkingToSister: boolean): void {
     for (const npc of this.npcs) {
-      // Gentle distance-based mixer update rate (perf optimization!)
       const dist = npc.root.position.distanceTo(playerPos);
-      if (dist < 65) npc.mixer.update(dt);
+      if (dist < 68) npc.mixer.update(dt);
 
-      // Smooth yaw rotation
       let diff = npc.targetYaw - npc.root.rotation.y;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
@@ -273,38 +295,35 @@ export class CathedralNPCManager {
       if (npc.meta.role === 'sister') {
         if (talkingToSister || dist < 4.5) {
           npc.targetYaw = Math.atan2(playerPos.x - npc.root.position.x, playerPos.z - npc.root.position.z);
-          this.switchState(npc, talkingToSister ? 'Talk' : 'Idle', 0.35);
+          this.switchState(npc, talkingToSister ? 'Talk' : 'Breathe', 0.35);
         } else {
           npc.targetYaw = -0.35;
-          this.switchState(npc, 'Idle', 0.45);
+          this.switchState(npc, 'Breathe', 0.45);
         }
       } else if (npc.meta.role === 'candle') {
         npc.behaviorTimer -= dt;
         if (npc.behaviorTimer <= 0) {
-          const cycle: NPCAnimState[] = ['Interact', 'Pray', 'Idle'];
-          const next = cycle[(cycle.indexOf(npc.currentState) + 1) % cycle.length];
+          const next: NPCAnimState = npc.currentState === 'Work' ? 'Breathe' : 'Work';
           this.switchState(npc, next, 0.55);
-          npc.behaviorTimer = next === 'Pray' ? 8.5 : next === 'Interact' ? 4.2 : 3.5;
+          npc.behaviorTimer = next === 'Breathe' ? 6.5 : 4.2;
         }
       } else if (npc.meta.role === 'plaza_talk') {
         npc.behaviorTimer -= dt;
         if (npc.behaviorTimer <= 0) {
-          this.switchState(npc, npc.currentState === 'Talk' ? 'Idle' : 'Talk', 0.45);
+          this.switchState(npc, npc.currentState === 'Talk' ? 'Breathe' : 'Talk', 0.45);
           npc.behaviorTimer = 4.5 + Math.random() * 3.5;
         }
       } else if (npc.meta.role === 'seated') {
-        // Seated NPC stays firmly anchored at pew cushion height, subtle breathing phase
         npc.root.position.y = npc.baseY;
       } else if (npc.meta.waypoints && npc.meta.waypoints.length > 1) {
         if (npc.pauseTimer > 0) {
           npc.pauseTimer -= dt;
-          this.switchState(npc, 'Idle', 0.4);
+          this.switchState(npc, 'Breathe', 0.4);
           continue;
         }
-        // Gentle stop if player steps directly in front!
         if (dist < 1.55) {
           npc.targetYaw = Math.atan2(playerPos.x - npc.root.position.x, playerPos.z - npc.root.position.z);
-          this.switchState(npc, 'Idle', 0.35);
+          this.switchState(npc, 'Breathe', 0.35);
           continue;
         }
         const wp = npc.meta.waypoints[npc.wpIndex];
@@ -314,10 +333,9 @@ export class CathedralNPCManager {
         if (d < 0.38) {
           npc.wpIndex = (npc.wpIndex + 1) % npc.meta.waypoints.length;
           npc.pauseTimer = 3.2 + Math.random() * 3.8;
-          this.switchState(npc, 'Idle', 0.45);
+          this.switchState(npc, 'Breathe', 0.45);
         } else {
           const spd = npc.meta.speed ?? 0.68;
-          // Mild lateral avoidance from other NPCs
           let avX = 0, avZ = 0;
           for (const other of this.npcs) {
             if (other === npc) continue;

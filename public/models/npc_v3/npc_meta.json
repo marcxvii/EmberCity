@@ -1,0 +1,202 @@
+{
+  "avatars": [
+    {
+      "id": "master_lin",
+      "source": "male-adult-03",
+      "gender": "male",
+      "height": 1.807,
+      "pelvisY": 0.896,
+      "kb": 3112
+    },
+    {
+      "id": "barista_nora",
+      "source": "female-adult-05",
+      "gender": "female",
+      "height": 1.736,
+      "pelvisY": 0.924,
+      "kb": 2800
+    },
+    {
+      "id": "mechanic_kai",
+      "source": "delivery-male-01",
+      "gender": "male",
+      "height": 1.816,
+      "pelvisY": 0.896,
+      "kb": 2198
+    },
+    {
+      "id": "sister_serene",
+      "source": "business-female-03",
+      "gender": "female",
+      "height": 1.743,
+      "pelvisY": 0.924,
+      "kb": 2234
+    },
+    {
+      "id": "chef_f",
+      "source": "chef-female-01",
+      "gender": "female",
+      "height": 1.733,
+      "pelvisY": 0.924,
+      "kb": 1132
+    },
+    {
+      "id": "biz_f1",
+      "source": "business-female-01",
+      "gender": "female",
+      "height": 1.74,
+      "pelvisY": 0.924,
+      "kb": 2520
+    },
+    {
+      "id": "biz_f2",
+      "source": "business-female-02",
+      "gender": "female",
+      "height": 1.729,
+      "pelvisY": 0.923,
+      "kb": 3887
+    },
+    {
+      "id": "biz_m1",
+      "source": "business-male-01",
+      "gender": "male",
+      "height": 1.806,
+      "pelvisY": 0.896,
+      "kb": 1481
+    },
+    {
+      "id": "f_01",
+      "source": "female-adult-01",
+      "gender": "female",
+      "height": 1.743,
+      "pelvisY": 0.928,
+      "kb": 2676
+    },
+    {
+      "id": "f_02",
+      "source": "female-adult-02",
+      "gender": "female",
+      "height": 1.735,
+      "pelvisY": 0.928,
+      "kb": 2442
+    },
+    {
+      "id": "f_07",
+      "source": "female-adult-07",
+      "gender": "female",
+      "height": 1.723,
+      "pelvisY": 0.924,
+      "kb": 2917
+    },
+    {
+      "id": "f_08",
+      "source": "female-adult-08",
+      "gender": "female",
+      "height": 1.735,
+      "pelvisY": 0.924,
+      "kb": 2668
+    },
+    {
+      "id": "f_12",
+      "source": "female-adult-12",
+      "gender": "female",
+      "height": 1.727,
+      "pelvisY": 0.924,
+      "kb": 2497
+    },
+    {
+      "id": "m_01",
+      "source": "male-adult-01",
+      "gender": "male",
+      "height": 1.824,
+      "pelvisY": 0.896,
+      "kb": 2375
+    },
+    {
+      "id": "m_02",
+      "source": "male-adult-02",
+      "gender": "male",
+      "height": 1.823,
+      "pelvisY": 0.896,
+      "kb": 2264
+    },
+    {
+      "id": "m_04",
+      "source": "male-adult-04",
+      "gender": "male",
+      "height": 1.869,
+      "pelvisY": 0.896,
+      "kb": 2899
+    },
+    {
+      "id": "m_07",
+      "source": "male-adult-07",
+      "gender": "male",
+      "height": 1.821,
+      "pelvisY": 0.896,
+      "kb": 2352
+    },
+    {
+      "id": "m_08",
+      "source": "male-adult-08",
+      "gender": "male",
+      "height": 1.826,
+      "pelvisY": 0.896,
+      "kb": 2406
+    },
+    {
+      "id": "m_10",
+      "source": "male-adult-10",
+      "gender": "male",
+      "height": 1.831,
+      "pelvisY": 0.898,
+      "kb": 1748
+    },
+    {
+      "id": "m_12",
+      "source": "male-adult-12",
+      "gender": "male",
+      "height": 1.807,
+      "pelvisY": 0.896,
+      "kb": 2019
+    }
+  ],
+  "seating": {
+    "female": {
+      "SitTable": {
+        "pelvisY": 0.629,
+        "buttBottomY": 0.484,
+        "footMinY": -0.0,
+        "pelvisForwardOffset": 0.005,
+        "backMaxBehind": 0.148,
+        "kneeForward": 0.425
+      },
+      "SitChair": {
+        "pelvisY": 0.61,
+        "buttBottomY": 0.443,
+        "footMinY": -0.001,
+        "pelvisForwardOffset": 0.002,
+        "backMaxBehind": 0.175,
+        "kneeForward": 0.418
+      }
+    },
+    "male": {
+      "SitTable": {
+        "pelvisY": 0.586,
+        "buttBottomY": 0.468,
+        "footMinY": -0.001,
+        "pelvisForwardOffset": 0.006,
+        "backMaxBehind": 0.105,
+        "kneeForward": 0.396
+      },
+      "SitChair": {
+        "pelvisY": 0.594,
+        "buttBottomY": 0.458,
+        "footMinY": -0.001,
+        "pelvisForwardOffset": -0.004,
+        "backMaxBehind": 0.201,
+        "kneeForward": 0.38
+      }
+    }
+  }
+}

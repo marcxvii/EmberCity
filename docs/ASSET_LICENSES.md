@@ -126,3 +126,13 @@
 - **分支透明叶片簇风格化树木与棕榈**：`blender/scripts/build_trees_hero.py` + `scripts/gen_foliage_and_textures.py` → `public/models/trees/`（`tree_zelkova.glb`、`tree_ornamental.glb`、`tree_blossom.glb`、`tree_palm_fan.glb`）
 - **平滑法线 NPC 重导出**：`blender/scripts/build_npcs_v2.py` → `public/models/npc/animated/*.glb`（保留 UAL 骨骼动画与交互，消除硬质三角面反光）
 - **潮汐街区四大建筑语言 + 东方双层拉面亭 + 艺术装饰星盘广场**：`blender/scripts/district_lib.py`、`blender/scripts/build_district_full.py` → `public/models/district_*.glb`
+
+---
+
+## 8. 第四阶段《第一章：重新点亮》NPC 全面商业级升级与新内容
+
+### 8.1 Microsoft Rocketbox Avatar Library（MIT License）
+- **来源**：[microsoft/Microsoft-Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)（Copyright © 2020 Microsoft，**MIT License**），引用文献：Gonzalez-Franco et al., *Frontiers in Virtual Reality* 2020 (doi:10.3389/frvir.2020.561558)。
+- **预转换 GLB 资源包**：Hugging Face [`codepawl/rocketbox-avatars-glb`](https://huggingface.co/datasets/codepawl/rocketbox-avatars-glb) 与 [`codepawl/rocketbox-motions-glb`](https://huggingface.co/datasets/codepawl/rocketbox-motions-glb)，以及步态骨架参考 [`ch-bas/rocketbox-threejs`](https://github.com/ch-bas/rocketbox-threejs)（均遵循原 MIT License）。
+- **加工脚本**：`blender/scripts/build_npcs_rocketbox.py`、`blender/scripts/build_npcs_rocketbox_walk.py` → `public/models/npc_v3/`（20 位独立高精度人物模型 + `anims_male.glb` / `anims_female.glb` 共享 `Bip01` 骨骼动画库，包含原地平滑 `Walk`、`Idle`、`Breathe`、`Talk`、`SitChair`、`SitTable`、`Work`、`Phone`，剥离冗余形态键并经 Blender 实测座椅高度以消除穿模）。
+- **第四阶段原创系统与场景**：`src/substation/SubstationScene.ts`（潮汐三号变电站危险区域）、`src/game/ApartmentUpgrades.ts`（58F 公寓可见升级与藏品陈列）、`src/game/CarriedItemView.ts`（第一人称可见配送货物）、`src/game/GameStore.ts`（版本化本地存档）。

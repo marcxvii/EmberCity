@@ -91,6 +91,9 @@ export class CathedralScene {
   private rainSpeeds: Float32Array = new Float32Array(0);
   private dummy = new THREE.Object3D();
   private candleAccentLight: THREE.PointLight | null = null;
+  private climaxGlowMat: THREE.MeshBasicNodeMaterial | null = null;
+  private climaxTimer = -1;
+  private climaxLight: THREE.PointLight | null = null;
 
   public async load(onProgress?: (label: string, pct: number) => void): Promise<void> {
     if (this.loaded) return;
@@ -138,6 +141,26 @@ export class CathedralScene {
 
     // Interactive flickering votive prayer candles (all 56!)
     this.addVotiveCandles();
+
+    // Climax sky-aurora pillar & sanctuary swell glow
+    const ag = new THREE.Group();
+    const gm = new THREE.MeshBasicNodeMaterial({
+      color: 0xffd28c,
+      transparent: true,
+      opacity: 0.0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.climaxGlowMat = gm;
+    const beam1 = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 6.2, 85, 22, 1, true), gm);
+    beam1.position.set(0, 38, -40);
+    const beam2 = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 4.2, 72, 18, 1, true), gm);
+    beam2.position.set(0, 32, -52);
+    this.climaxLight = new THREE.PointLight(0xffd288, 0.0, 75.0, 1.4);
+    this.climaxLight.position.set(0, 18, -36);
+    ag.add(beam1, beam2, this.climaxLight);
+    this.scene.add(ag);
 
     onProgress?.('陈设雕塑、路灯、长椅与白桦树…', 62);
     await this.loadCuratedProps(gltfLoader);
@@ -670,10 +693,41 @@ export class CathedralScene {
     };
   }
 
+  public triggerClimax(): void {
+    this.climaxTimer = 0.001;
+    this.audio.playBell(0.42);
+    window.setTimeout(() => this.audio.playBell(0.32), 2600);
+  }
+
+  public setClimaxDone(): void {
+    this.climaxTimer = 99;
+    this.candleFlames.forEach((c) => {
+      c.lit = true;
+      c.mesh.visible = true;
+    });
+    if (this.climaxGlowMat) this.climaxGlowMat.opacity = 0.22;
+    if (this.climaxLight) this.climaxLight.intensity = 115;
+  }
+
   update(elapsed: number, dt: number, playerPos: THREE.Vector3, playerFwd: THREE.Vector3, talkingToSister: boolean): void {
     if (!this.loaded) return;
     this.npcs.update(dt, playerPos, talkingToSister);
     this.audio.updateListener(playerPos, playerFwd);
+
+    // Cascading Chapter 1 Climax candle & aurora lighting wave!
+    if (this.climaxTimer >= 0 && this.climaxTimer < 90) {
+      this.climaxTimer += dt;
+      const litTarget = Math.min(this.candleFlames.length, Math.floor(this.climaxTimer * 18));
+      for (let i = 0; i < litTarget; i++) {
+        if (!this.candleFlames[i].lit) {
+          this.candleFlames[i].lit = true;
+          this.candleFlames[i].mesh.visible = true;
+        }
+      }
+      const ease = Math.min(1, this.climaxTimer / 4.2);
+      if (this.climaxGlowMat) this.climaxGlowMat.opacity = ease * 0.24 + Math.sin(elapsed * 1.4) * 0.025;
+      if (this.climaxLight) this.climaxLight.intensity = ease * 135;
+    }
 
     // Gentle sunlit dust motes drifting silently inside the 32m nave
     for (const d of this.dustPoints) {

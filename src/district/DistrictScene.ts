@@ -49,7 +49,8 @@ import { DistrictPhysics, type BuildingColliderMeta } from './DistrictPhysics';
 import { DistrictNPCManager } from './DistrictNPCs';
 import { DistrictTraffic } from './DistrictTraffic';
 import { DistrictAudio } from './DistrictAudio';
-import { DISTRICT_PRESETS, type DistrictPreset, type NamedNPCId } from './districtConstants';
+import { DISTRICT_PRESETS, type DistrictPreset } from './districtConstants';
+import type { CollectibleId, NPCId, WorldFlags } from '../game/types';
 
 export interface DistrictSeatMeta {
   id: string;
@@ -93,7 +94,8 @@ export interface DistrictMeta {
 }
 
 export interface DistrictInteractionState {
-  nearNPC: { id: NamedNPCId; label: string } | null;
+  nearNPC: { id: NPCId; label: string } | null;
+  nearMinorNPC: { id: string; label: string } | null;
   nearSeat: DistrictSeatMeta | null;
   nearElevator: boolean;
   nearCathedralGate: boolean;
@@ -101,6 +103,13 @@ export interface DistrictInteractionState {
   onSkywalk: boolean;
   zoneLabel: string;
   seated: boolean;
+  nearRamenBreaker: boolean;
+  nearStreetBox: boolean;
+  nearBookshopDrop: boolean;
+  nearSkywalkCapsule: boolean;
+  nearSubstationHatch: boolean;
+  nearAstrolabeHub: boolean;
+  nearCollectible: CollectibleId | null;
 }
 
 function loadTex(loader: THREE.TextureLoader, url: string, rx = 1, ry = 1, srgb = true): THREE.Texture {
@@ -138,6 +147,21 @@ export class DistrictScene {
   private steamSprites: Array<{ sprite: THREE.Sprite; base: THREE.Vector3; phase: number; speed: number; scale: number }> = [];
   private kineticGroup: THREE.Group | null = null;
   private lightBeams: THREE.Mesh[] = [];
+  private dynamicStreetLights: THREE.PointLight[] = [];
+  private alleyLights: THREE.PointLight[] = [];
+  private ramenPoolLight: THREE.PointLight | null = null;
+  private breakerIndicatorMat: THREE.MeshBasicNodeMaterial | null = null;
+  private streetBoxMat: THREE.MeshBasicNodeMaterial | null = null;
+  private hatchIndicatorMat: THREE.MeshBasicNodeMaterial | null = null;
+  private hubRingMesh: THREE.Mesh | null = null;
+  private hubMat: THREE.MeshBasicNodeMaterial | null = null;
+  private capsuleGroup: THREE.Group | null = null;
+  private vinylColGroup: THREE.Group | null = null;
+  private bottleColGroup: THREE.Group | null = null;
+  private bookshopDropGroup: THREE.Group | null = null;
+  private restoredBeaconPillar: THREE.Mesh | null = null;
+  private streetLightsIntensity = 0.72;
+  private relitWave = 0;
 
   public async load(onProgress?: (label: string, pct: number) => void): Promise<void> {
     if (this.loaded) return;
@@ -191,6 +215,7 @@ export class DistrictScene {
     onProgress?.('点亮霓虹招牌、蒸汽与诗意光束…', 54);
     this.addSignsAndBillboards();
     this.addHeroStorytellingDetails();
+    this.addChapter1WorldNodes();
     this.addParkedVehicles();
     this.addKineticSculpture();
     this.addSteamPlumes();
@@ -812,6 +837,9 @@ export class DistrictScene {
       const p = new THREE.PointLight(col, inten, dist, 1.55);
       p.position.set(x, y, z);
       this.scene.add(p);
+      if (x === -7.2 && z === 16.2) this.ramenPoolLight = p;
+      if (x === 0.0 && (z === 42.0 || z === 26.0 || z === -4.0)) this.dynamicStreetLights.push(p);
+      if (x === -24.6) this.alleyLights.push(p);
       if (softSprite) {
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({
           map: glowTex, color: col, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false,
@@ -1148,8 +1176,136 @@ export class DistrictScene {
     return '潮汐主街';
   }
 
-  getInteractionState(pos: THREE.Vector3, seated: boolean): DistrictInteractionState {
+  private addChapter1WorldNodes(): void {
+    const steel = new THREE.MeshStandardNodeMaterial({ color: 0x222a38, roughness: 0.55, metalness: 0.65 });
+    const brass = new THREE.MeshStandardNodeMaterial({ color: 0xd4a45a, roughness: 0.28, metalness: 0.86 });
+
+    // 1. Ramen Breaker Box (Q1 twist!)
+    const rbBox = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.52, 0.24), steel);
+    rbBox.position.set(-7.35, 1.25, 13.6);
+    this.breakerIndicatorMat = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0xff5e52).multiplyScalar(2.4) });
+    const rbLed = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), this.breakerIndicatorMat);
+    rbLed.position.set(-7.15, 1.38, 13.6);
+    this.scene.add(rbBox, rbLed);
+
+    // 2. Street Lamp Junction Box (Q2 restoration!)
+    const sbBox = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.25, 0.42), steel);
+    sbBox.position.set(-7.6, 0.78, 8.8);
+    this.streetBoxMat = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0xffaa52).multiplyScalar(2.2) });
+    const sbStrip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.55, 0.28), this.streetBoxMat);
+    sbStrip.position.set(-7.30, 1.05, 8.8);
+    this.scene.add(sbBox, sbStrip);
+
+    // 3. Bookshop Thermos Drop Box (Q2 delivery!)
+    const drop = new THREE.Group();
+    drop.position.set(-8.2, 0.16, -13.8);
+    const dTable = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.82, 0.62), new THREE.MeshStandardNodeMaterial({ color: 0x62422b, roughness: 0.65 }));
+    dTable.position.y = 0.41;
+    const dMat = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.03, 0.36), new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0xffc26e).multiplyScalar(1.4) }));
+    dMat.position.y = 0.84;
+    drop.add(dTable, dMat);
+    this.bookshopDropGroup = drop;
+    this.scene.add(drop);
+
+    // 4. Skywalk Brass Signal Capsule (Q3 + tuning_fork collectible!)
+    const cap = new THREE.Group();
+    cap.position.set(0.0, 6.82, -16.5);
+    const cBody = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.20, 0.44, 14), brass);
+    const cGlow = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.018, 8, 22), new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0x6ce8e2).multiplyScalar(2.2) }));
+    cGlow.rotation.x = Math.PI * 0.5;
+    cGlow.position.y = -0.18;
+    cap.add(cBody, cGlow, new THREE.PointLight(0x6ce8e2, 5.5, 7.0, 1.8));
+    this.capsuleGroup = cap;
+    this.scene.add(cap);
+
+    // 5. Hidden Collectible: 《雨夜海港 #07》 vinyl inside Bookshop!
+    const vc = new THREE.Group();
+    vc.position.set(-12.8, 1.24, -16.8);
+    const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.42, 0.42), new THREE.MeshStandardNodeMaterial({ color: 0xee849e, roughness: 0.45 }));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.014, 6, 20), new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0xf49eb4).multiplyScalar(2.0) }));
+    rim.rotation.x = Math.PI * 0.5;
+    rim.position.y = -0.22;
+    vc.add(sleeve, rim, new THREE.PointLight(0xf08ea6, 3.8, 5.0, 1.9));
+    this.vinylColGroup = vc;
+    this.scene.add(vc);
+
+    // 6. Hidden Collectible: 雨息庭院祈愿瓶 behind Pocket Plaza trough edge!
+    const wb = new THREE.Group();
+    wb.position.set(14.8, 0.62, -3.6);
+    const btl = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.34, 12), new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0x88ebd0).multiplyScalar(1.8) }));
+    wb.add(btl, new THREE.PointLight(0x88ebd0, 3.4, 5.0, 1.9));
+    this.bottleColGroup = wb;
+    this.scene.add(wb);
+
+    // 7. Substation 03 Service Hatch Gate in Tide Alley (X: -24.8, Z: -11.5)
+    const hatchFrame = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.1, 0.42), steel);
+    hatchFrame.position.set(-24.8, 1.72, -12.0);
+    const hatchDoor = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.7, 0.28), new THREE.MeshStandardNodeMaterial({ color: 0x161d29, roughness: 0.72, metalness: 0.78 }));
+    hatchDoor.position.set(-24.8, 1.52, -11.82);
+    this.hatchIndicatorMat = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0xff5a5a).multiplyScalar(2.2) });
+    const hLed = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.12, 0.10), this.hatchIndicatorMat);
+    hLed.position.set(-24.8, 2.95, -11.68);
+    const hLight = new THREE.PointLight(0x5282c8, 6.0, 9.0, 1.8);
+    hLight.position.set(-24.8, 2.5, -10.4);
+    this.scene.add(hatchFrame, hatchDoor, hLed, hLight);
+
+    // 8. Astrolabe Restoration Hub on South Terrace of Sunken Plaza (Q5!)
+    const hubPed = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.15, 0.42, 16), steel);
+    hubPed.position.set(0.0, 0.37, -23.5);
+    this.hubMat = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0xffb862).multiplyScalar(2.2) });
+    const hubRing = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.045, 8, 28), this.hubMat);
+    hubRing.rotation.x = Math.PI * 0.5;
+    hubRing.position.set(0.0, 0.62, -23.5);
+    this.hubRingMesh = hubRing;
+    this.scene.add(hubPed, hubRing);
+
+    // Sky-piercing aurora beacon above Cathedral after Climax!
+    const glowTex = createSoftGlowTexture();
+    const pillar = new THREE.Mesh(
+      new THREE.PlaneGeometry(66, 260),
+      new THREE.MeshBasicNodeMaterial({
+        map: glowTex,
+        color: 0xffd690,
+        transparent: true,
+        opacity: 0.46,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    );
+    pillar.position.set(0.0, 78.0, -148.0);
+    pillar.visible = false;
+    this.restoredBeaconPillar = pillar;
+    this.scene.add(pillar);
+  }
+
+  public syncWorldState(flags: WorldFlags, collectibles: CollectibleId[], activeQuestId: string | null, questStep: number): void {
+    if (this.breakerIndicatorMat) {
+      this.breakerIndicatorMat.color.setHex(flags.ramenBreakerFixed ? 0x62f0b8 : 0xff5e52).multiplyScalar(2.2);
+    }
+    if (this.streetBoxMat) {
+      this.streetBoxMat.color.setHex(flags.streetLampsRestored ? 0x62f0b8 : 0xffaa52).multiplyScalar(2.2);
+    }
+    if (this.hatchIndicatorMat) {
+      this.hatchIndicatorMat.color.setHex(flags.substationUnlocked ? 0x5ef0dc : 0xff5a5a).multiplyScalar(2.2);
+    }
+    if (this.hubMat) {
+      this.hubMat.color.setHex(flags.cityRelit ? 0x62f0c8 : 0xffb862).multiplyScalar(flags.cityRelit ? 1.8 : 2.6);
+    }
+    if (this.capsuleGroup) this.capsuleGroup.visible = !collectibles.includes('tuning_fork');
+    if (this.vinylColGroup) this.vinylColGroup.visible = !collectibles.includes('harbor_vinyl');
+    if (this.bottleColGroup) this.bottleColGroup.visible = !collectibles.includes('wishing_bottle');
+    if (this.bookshopDropGroup) {
+      this.bookshopDropGroup.visible = activeQuestId === 'q2_warm_ticket' && questStep === 1 && !flags.bookshopThermosDelivered;
+    }
+    if (this.restoredBeaconPillar) this.restoredBeaconPillar.visible = flags.cathedralClimaxDone;
+    this.streetLightsIntensity = flags.cityRelit ? 1.65 : flags.streetLampsRestored ? 1.25 : 0.72;
+    if (flags.cityRelit && this.relitWave === 0) this.relitWave = 0.01;
+  }
+
+  getInteractionState(pos: THREE.Vector3, seated: boolean, flags?: WorldFlags, collectibles?: CollectibleId[], activeQuestId?: string | null, questStep?: number): DistrictInteractionState {
     const npc = this.npcs.getNearestNamedNPC(pos);
+    const minor = npc ? null : this.npcs.getNearestMinorNPC(pos);
     const el = this.meta.elevatorTrigger;
     const cg = this.meta.cathedralGateTrigger;
     const sg = this.meta.skywalkLiftGround;
@@ -1157,8 +1313,17 @@ export class DistrictScene {
     const nearLiftGround = Math.hypot(pos.x - sg[0], pos.z - sg[2]) < 3.4 && pos.y < 3.5;
     const nearLiftTop = Math.hypot(pos.x - st[0], pos.z - st[2]) < 3.8 && pos.y > 5.2;
 
+    const cols = collectibles ?? [];
+    const nearCollectible: CollectibleId | null =
+      !cols.includes('harbor_vinyl') && Math.hypot(pos.x + 12.8, pos.z + 16.8) < 2.6
+        ? 'harbor_vinyl'
+        : !cols.includes('wishing_bottle') && Math.hypot(pos.x - 14.8, pos.z + 3.6) < 2.8
+          ? 'wishing_bottle'
+          : null;
+
     return {
       nearNPC: npc ? { id: npc.id, label: npc.label } : null,
+      nearMinorNPC: minor ? { id: minor.id, label: minor.label } : null,
       nearSeat: this.getNearestSeat(pos),
       nearElevator: Math.hypot(pos.x - el[0], pos.z - el[2]) < 3.6,
       nearCathedralGate: Math.hypot(pos.x - cg[0], pos.z - cg[2]) < 4.5,
@@ -1166,14 +1331,37 @@ export class DistrictScene {
       onSkywalk: pos.y > 5.8,
       zoneLabel: this.getZoneLabel(pos),
       seated,
+      nearRamenBreaker: Boolean(flags && !flags.ramenBreakerFixed && activeQuestId === 'q1_first_light' && Math.hypot(pos.x + 7.2, pos.z - 13.6) < 2.8),
+      nearStreetBox: Boolean(flags && !flags.streetLampsRestored && activeQuestId === 'q2_warm_ticket' && Math.hypot(pos.x + 7.4, pos.z - 8.8) < 3.0),
+      nearBookshopDrop: Boolean(flags && !flags.bookshopThermosDelivered && activeQuestId === 'q2_warm_ticket' && questStep === 1 && Math.hypot(pos.x + 8.2, pos.z + 13.8) < 3.0),
+      nearSkywalkCapsule: Boolean(!cols.includes('tuning_fork') && pos.y > 5.6 && Math.hypot(pos.x, pos.z + 16.5) < 3.2),
+      nearSubstationHatch: Math.hypot(pos.x + 24.8, pos.z + 11.2) < 3.4,
+      nearAstrolabeHub: Boolean(flags && !flags.cityRelit && activeQuestId === 'q5_relight' && questStep === 1 && Math.hypot(pos.x, pos.z + 23.5) < 3.6),
+      nearCollectible,
     };
   }
 
-  update(elapsed: number, dt: number, playerPos: THREE.Vector3, playerFwd: THREE.Vector3, talkingId: NamedNPCId | null): void {
+  update(elapsed: number, dt: number, playerPos: THREE.Vector3, playerFwd: THREE.Vector3, talkingId: NPCId | null, flags?: WorldFlags): void {
     if (!this.loaded) return;
     this.npcs.update(dt, playerPos, talkingId);
     this.traffic.update(dt);
     this.audio.updateZone(playerPos, playerFwd);
+
+    if (this.ramenPoolLight) {
+      if (flags && !flags.ramenBreakerFixed && Math.sin(elapsed * 14.0) > 0.6) {
+        this.ramenPoolLight.intensity = 9.0;
+      } else {
+        this.ramenPoolLight.intensity = 22.0 + (flags?.cityRelit ? 8.0 : 0.0);
+      }
+    }
+    if (this.relitWave > 0 && this.relitWave < 1) this.relitWave = Math.min(1, this.relitWave + dt * 0.45);
+    const waveBoost = flags?.cityRelit ? 1.0 + this.relitWave * 0.72 : this.streetLightsIntensity;
+    for (const sl of this.dynamicStreetLights) sl.intensity = 24.0 * waveBoost;
+    for (const al of this.alleyLights) al.intensity = flags?.cityRelit ? 42.0 : 26.0;
+    if (this.hubRingMesh) this.hubRingMesh.rotation.z += dt * (flags?.cityRelit ? 1.4 : 0.4);
+    if (this.capsuleGroup?.visible) this.capsuleGroup.rotation.y = elapsed * 0.9;
+    if (this.vinylColGroup?.visible) this.vinylColGroup.rotation.y = elapsed * 0.7;
+    if (this.bottleColGroup?.visible) this.bottleColGroup.rotation.y = elapsed * 0.8;
 
     if (this.kineticGroup) {
       this.kineticGroup.rotation.y += dt * 0.45;

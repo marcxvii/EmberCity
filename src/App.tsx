@@ -1,14 +1,37 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Lamp, Music, Armchair, CloudRain, Church, Building2, Flame, MessageCircle, Compass, ArrowUpDown, SlidersHorizontal } from 'lucide-react';
-import { EmberCityEngine, type HUDState, type QualityPreset } from './scene/EmberCityEngine';
-import { SISTER_SERENE_DIALOGUE } from './cathedral/cathedralConstants';
-import { DISTRICT_DIALOGUES } from './district/districtConstants';
+import {
+  Lamp,
+  Music,
+  Armchair,
+  CloudRain,
+  Church,
+  Building2,
+  Flame,
+  MessageCircle,
+  Compass,
+  ArrowUpDown,
+  Smartphone,
+  Pause,
+  Sparkles,
+  Wrench,
+  Package,
+  AlertTriangle,
+  DoorOpen,
+} from 'lucide-react';
+import { EmberCityEngine, type HUDState } from './scene/EmberCityEngine';
+import { EmberLinkModal } from './components/EmberLinkModal';
+import { DialogueBox } from './components/DialogueBox';
+import { SettingsPanel } from './components/SettingsPanel';
+import { CARGO_DEFS, COLLECTIBLE_DEFS, QUEST_DEFS } from './game/storyData';
+import { createDefaultSave } from './game/GameStore';
 
 export default function App() {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<EmberCityEngine | null>(null);
 
   const [entered, setEntered] = useState(false);
+  const [titleSettings, setTitleSettings] = useState(false);
+  const [pauseSettings, setPauseSettings] = useState(false);
   const [loadLabel, setLoadLabel] = useState('正在唤醒雨夜都市…');
   const [loadPct, setLoadPct] = useState(4);
   const [ready, setReady] = useState(false);
@@ -26,13 +49,26 @@ export default function App() {
     musicOn: true,
     seated: false,
     nearSofa: false,
+    nearTerminal: false,
+    nearClimaxStand: false,
     pointerLocked: false,
     rainLevel: 1.0,
     fps: 60,
     cathedral: null,
     district: null,
-    dialogueIndex: null,
-    districtDialogue: null,
+    substation: null,
+    substationPrompt: null,
+    dialogueLine: null,
+    save: createDefaultSave(),
+    terminalOpen: false,
+    pauseOpen: false,
+    blackBoxOpen: false,
+    collectedCard: null,
+    endingOpen: false,
+    waypoint: null,
+    restoration: null,
+    introActive: false,
+    hasSave: false,
   });
 
   useEffect(() => {
@@ -59,16 +95,28 @@ export default function App() {
     };
   }, []);
 
-  const handleEnter = () => {
+  const handleNewGame = () => {
     setEntered(true);
-    engineRef.current?.enterExperience();
+    engineRef.current?.startNewGame();
   };
 
+  const handleContinue = () => {
+    setEntered(true);
+    engineRef.current?.continueGame();
+  };
+
+  const unread = hud.save.messages.filter((m) => !m.read).length;
+  const activeQuest = hud.save.activeQuestId ? QUEST_DEFS[hud.save.activeQuestId] : null;
+  const activeObj = activeQuest
+    ? activeQuest.objectives[Math.min(activeQuest.objectives.length - 1, hud.save.questStep[activeQuest.id] || 0)]
+    : null;
+  const carryingDef = hud.save.carrying ? CARGO_DEFS[hud.save.carrying] : null;
+
   return (
-    <div style={{ position: 'relative', width: '100vw', height: '100vh', overflow: 'hidden' }}>
+    <div style={{ position: 'relative', width: '100vw', height: '100vh', overflow: 'hidden', fontFamily: '"Microsoft YaHei", system-ui, sans-serif' }}>
       <div ref={mountRef} style={{ width: '100%', height: '100%' }} />
 
-      {/* Minimalist cinema entry veil — disappears smoothly upon entering */}
+      {/* ===== TITLE SCREEN (New Game / Continue / Settings) ===== */}
       {!entered && (
         <div
           style={{
@@ -79,96 +127,95 @@ export default function App() {
             alignItems: 'center',
             justifyContent: 'center',
             background: ready
-              ? 'linear-gradient(180deg, rgba(10,18,38,0.28) 0%, rgba(10,18,38,0.58) 100%)'
-              : 'rgba(10,18,38,0.92)',
+              ? 'linear-gradient(180deg, rgba(10,16,34,0.28) 0%, rgba(10,16,34,0.68) 100%)'
+              : 'rgba(10,16,34,0.94)',
             backdropFilter: ready ? 'blur(3px)' : 'none',
             transition: 'all 0.8s ease',
-            zIndex: 20,
+            zIndex: 40,
           }}
         >
-          <div style={{ letterSpacing: '0.32em', fontSize: 12, color: 'rgba(244,202,140,0.82)', marginBottom: 14 }}>
-            FLOOR 58 · RAINY NOCTURNE
+          <div style={{ letterSpacing: '0.32em', fontSize: 11, color: 'rgba(244,202,140,0.82)', marginBottom: 14 }}>
+            CHAPTER I · REKINDLE
           </div>
           <h1
             style={{
               margin: 0,
-              fontSize: 44,
+              fontSize: 48,
               fontWeight: 300,
-              letterSpacing: '0.16em',
-              color: '#f5ece0',
-              textShadow: '0 4px 28px rgba(0,0,0,0.55)',
+              letterSpacing: '0.18em',
+              color: '#f7efe3',
+              textShadow: '0 6px 32px rgba(0,0,0,0.55)',
             }}
           >
             EMBER CITY
           </h1>
-          <div style={{ marginTop: 10, fontSize: 15, letterSpacing: '0.24em', color: 'rgba(224,212,196,0.78)' }}>
-            雨夜之上的家
+          <div style={{ marginTop: 10, fontSize: 16, letterSpacing: '0.26em', color: 'rgba(232,220,202,0.82)' }}>
+            余烬之城 · 第一章：重新点亮
           </div>
 
           {!ready ? (
-            <div style={{ marginTop: 42, width: 220, textAlign: 'center' }}>
+            <div style={{ marginTop: 42, width: 240, textAlign: 'center' }}>
               <div style={{ height: 2, background: 'rgba(255,255,255,0.14)', borderRadius: 2, overflow: 'hidden' }}>
-                <div
-                  style={{
-                    width: `${loadPct}%`,
-                    height: '100%',
-                    background: 'linear-gradient(90deg, #7ea6d9, #f2be78)',
-                    transition: 'width 0.35s ease',
-                  }}
-                />
+                <div style={{ width: `${loadPct}%`, height: '100%', background: 'linear-gradient(90deg, #7ea6d9, #f2be78)', transition: 'width 0.35s ease' }} />
               </div>
-              <div style={{ marginTop: 12, fontSize: 12, color: 'rgba(220,224,235,0.68)', letterSpacing: '0.06em' }}>
-                {loadLabel}
-              </div>
+              <div style={{ marginTop: 12, fontSize: 12, color: 'rgba(220,224,235,0.7)', letterSpacing: '0.06em' }}>{loadLabel}</div>
+            </div>
+          ) : titleSettings ? (
+            <div style={{ marginTop: 32, width: 320, padding: '20px 24px', borderRadius: 18, background: 'rgba(12,18,34,0.82)', border: '1px solid rgba(244,202,140,0.3)', backdropFilter: 'blur(14px)' }}>
+              <SettingsPanel
+                settings={hud.save.settings}
+                onChange={(patch) => engineRef.current?.updateSettings(patch)}
+                onClose={() => setTitleSettings(false)}
+              />
             </div>
           ) : (
-            <button
-              onClick={handleEnter}
-              style={{
-                marginTop: 40,
-                padding: '12px 38px',
-                borderRadius: 999,
-                border: '1px solid rgba(244, 202, 140, 0.55)',
-                background: 'rgba(18, 28, 52, 0.55)',
-                color: '#f7efe3',
-                fontSize: 14,
-                letterSpacing: '0.22em',
-                cursor: 'pointer',
-                backdropFilter: 'blur(10px)',
-                transition: 'all 0.25s ease',
-              }}
-            >
-              进入公寓
-            </button>
+            <div style={{ marginTop: 40, display: 'flex', flexDirection: 'column', gap: 12, minWidth: 220 }}>
+              <button onClick={handleNewGame} style={primaryMenuBtnStyle}>开始新游戏</button>
+              {hud.hasSave && (
+                <button onClick={handleContinue} style={secondaryMenuBtnStyle}>继续游戏</button>
+              )}
+              <button onClick={() => setTitleSettings(true)} style={{ ...secondaryMenuBtnStyle, fontSize: 12, opacity: 0.85 }}>画质与音频设置</button>
+            </div>
           )}
+
           {backend && (
-            <div style={{ marginTop: 22, fontSize: 11, color: 'rgba(170,198,232,0.55)', letterSpacing: '0.1em' }}>
-              {backend} Hardware Pipeline
+            <div style={{ marginTop: 26, fontSize: 11, color: 'rgba(170,198,232,0.55)', letterSpacing: '0.1em' }}>
+              {backend} Hardware Pipeline · 推荐 1440p
             </div>
           )}
         </div>
       )}
 
-      {/* Seamless loading veil when entering Tide District or Cathedral */}
-      {hud.loadingScene && (
+      {/* ===== INTRO SUBTITLE ===== */}
+      {entered && hud.introActive && (
         <div
+          onClick={() => engineRef.current?.skipIntro()}
           style={{
             position: 'absolute',
-            inset: 0,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: 'rgba(10, 18, 42, 0.92)',
-            backdropFilter: 'blur(8px)',
-            zIndex: 30,
+            bottom: 64,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            textAlign: 'center',
+            color: '#f5ece0',
+            zIndex: 28,
+            cursor: 'pointer',
           }}
         >
-          <div style={{ letterSpacing: '0.28em', fontSize: 12, color: 'rgba(244,202,140,0.85)', marginBottom: 12 }}>
-            {hud.loadingScene === 'district' ? 'TIDE DISTRICT · 1F' : 'CATHEDRAL OF SACRED LIGHT'}
+          <div style={{ fontSize: 18, letterSpacing: '0.22em', fontWeight: 300, textShadow: '0 2px 16px rgba(0,0,0,0.75)' }}>
+            失压第三年的雨夜 · 第 58 层
+          </div>
+          <div style={{ fontSize: 11, color: 'rgba(244,202,140,0.72)', marginTop: 8, letterSpacing: '0.14em' }}>点击或按空格跳过</div>
+        </div>
+      )}
+
+      {/* ===== SEAMLESS SCENE LOADING VEIL ===== */}
+      {hud.loadingScene && (
+        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'rgba(10, 16, 36, 0.94)', backdropFilter: 'blur(8px)', zIndex: 42 }}>
+          <div style={{ letterSpacing: '0.28em', fontSize: 11, color: 'rgba(244,202,140,0.85)', marginBottom: 12 }}>
+            {hud.loadingScene === 'district' ? 'TIDE DISTRICT · 1F' : hud.loadingScene === 'substation' ? 'SUBSTATION 03 · BLACKOUT ZONE' : 'CATHEDRAL OF SACRED LIGHT'}
           </div>
           <div style={{ fontSize: 28, fontWeight: 300, letterSpacing: '0.2em', color: '#f5ece0' }}>
-            {hud.loadingScene === 'district' ? '潮汐街区' : '圣光大教堂'}
+            {hud.loadingScene === 'district' ? '潮汐街区' : hud.loadingScene === 'substation' ? '潮汐三号变电站' : '圣光大教堂'}
           </div>
           <div style={{ marginTop: 32, width: 240, height: 2, background: 'rgba(255,255,255,0.14)', borderRadius: 2, overflow: 'hidden' }}>
             <div style={{ width: `${hud.loadingPct}%`, height: '100%', background: 'linear-gradient(90deg, #7ea6d9, #f2be78)', transition: 'width 0.3s ease' }} />
@@ -177,354 +224,348 @@ export default function App() {
         </div>
       )}
 
-      {/* Brief Elevator / Gate Transition Banner */}
-      {hud.transitionBanner && !hud.loadingScene && (
+      {/* ===== DIEGETIC FLOATING WAYPOINT MARKER ===== */}
+      {entered && hud.waypoint && !hud.introActive && !hud.terminalOpen && !hud.pauseOpen && !hud.dialogueLine && !hud.loadingScene && !hud.endingOpen && (
         <div
           style={{
             position: 'absolute',
-            top: 66,
-            left: '50%',
-            transform: 'translateX(-50%)',
-            padding: '7px 18px',
-            borderRadius: 999,
-            background: 'rgba(12, 18, 36, 0.72)',
-            border: '1px solid rgba(244, 202, 140, 0.35)',
-            color: '#f8e4c0',
-            fontSize: 12,
-            letterSpacing: '0.14em',
-            backdropFilter: 'blur(10px)',
-            zIndex: 25,
+            left: `${hud.waypoint.x * 100}%`,
+            top: `${hud.waypoint.y * 100}%`,
+            transform: 'translate(-50%, -50%)',
+            pointerEvents: 'none',
+            zIndex: 9,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            opacity: hud.waypoint.crossScene ? 0.78 : 0.88,
           }}
         >
-          {hud.transitionBanner}
+          <div style={{ width: 9, height: 9, transform: 'rotate(45deg)', border: `1.5px solid ${hud.waypoint.color}`, background: `${hud.waypoint.color}44`, boxShadow: `0 0 12px ${hud.waypoint.color}` }} />
+          <div style={{ marginTop: 5, fontSize: 10, letterSpacing: '0.08em', color: '#f8eedc', textShadow: '0 1px 6px rgba(0,0,0,0.85)', whiteSpace: 'nowrap' }}>
+            {hud.waypoint.dist >= 0 ? `${hud.waypoint.dist}m` : hud.waypoint.label}
+          </div>
         </div>
       )}
 
-      {/* Transient interaction toast (e.g. purchase confirmation, lift arrival) */}
+      {/* ===== SUBSTATION ALERT FLASH / GAUGE ===== */}
+      {entered && hud.activeScene === 'substation' && hud.substation && (
+        <>
+          {hud.substation.alertLevel > 0.04 && (
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                pointerEvents: 'none',
+                border: `4px solid rgba(255, 88, 102, ${hud.substation.alertLevel * 0.65})`,
+                boxShadow: `inset 0 0 120px rgba(255, 70, 90, ${hud.substation.alertLevel * 0.35})`,
+                zIndex: 11,
+              }}
+            />
+          )}
+          <div style={{ position: 'absolute', top: 68, left: '50%', transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: 10, padding: '6px 14px', borderRadius: 999, background: 'rgba(10,16,28,0.72)', border: '1px solid rgba(100,210,235,0.28)', color: '#d8ecf6', fontSize: 11, zIndex: 13 }}>
+            <AlertTriangle size={12} color={hud.substation.alertLevel > 0.1 ? '#ff7282' : hud.substation.hasCore ? '#ffca78' : '#70d8e8'} />
+            <span>{hud.substation.hasCore ? '核心共振中 · 脉冲已趋平静' : `检查点：${hud.substation.checkpointLabel}`}</span>
+          </div>
+        </>
+      )}
+
+      {/* ===== RESTORATION PROGRESS BAR ===== */}
+      {hud.restoration && (
+        <div style={{ position: 'absolute', bottom: 104, left: '50%', transform: 'translateX(-50%)', width: 280, padding: '12px 16px', borderRadius: 14, background: 'rgba(12,18,34,0.84)', border: '1px solid rgba(244,202,140,0.42)', backdropFilter: 'blur(12px)', zIndex: 28, textAlign: 'center' }}>
+          <div style={{ fontSize: 12, color: '#ffe4b4', marginBottom: 8 }}>{hud.restoration.label}</div>
+          <div style={{ height: 4, borderRadius: 4, background: 'rgba(255,255,255,0.14)', overflow: 'hidden' }}>
+            <div style={{ width: `${Math.round(hud.restoration.progress * 100)}%`, height: '100%', background: 'linear-gradient(90deg, #62e8dc, #ffd082)', transition: 'width 0.08s linear' }} />
+          </div>
+        </div>
+      )}
+
+      {/* ===== TRANSITION BANNER & TOAST ===== */}
+      {hud.transitionBanner && !hud.loadingScene && (
+        <div style={{ position: 'absolute', top: 68, left: '50%', transform: 'translateX(-50%)', padding: '7px 18px', borderRadius: 999, background: 'rgba(12, 18, 36, 0.78)', border: '1px solid rgba(244, 202, 140, 0.35)', color: '#f8e4c0', fontSize: 12, letterSpacing: '0.14em', backdropFilter: 'blur(10px)', zIndex: 25 }}>
+          {hud.transitionBanner}
+        </div>
+      )}
       {hud.toast && (
-        <div
-          style={{
-            position: 'absolute',
-            bottom: 72,
-            left: '50%',
-            transform: 'translateX(-50%)',
-            padding: '7px 16px',
-            borderRadius: 999,
-            background: 'rgba(14, 22, 42, 0.78)',
-            border: '1px solid rgba(120, 214, 210, 0.35)',
-            color: '#e8f5f2',
-            fontSize: 12,
-            letterSpacing: '0.06em',
-            backdropFilter: 'blur(10px)',
-            zIndex: 24,
-          }}
-        >
+        <div style={{ position: 'absolute', bottom: 72, left: '50%', transform: 'translateX(-50%)', padding: '8px 18px', borderRadius: 999, background: 'rgba(14, 22, 42, 0.86)', border: '1px solid rgba(120, 214, 210, 0.42)', color: '#e8f5f2', fontSize: 12, letterSpacing: '0.06em', backdropFilter: 'blur(12px)', zIndex: 32, maxWidth: '86vw', textAlign: 'center' }}>
           {hud.toast}
         </div>
       )}
 
-      {/* Minimalist 3-Zone Switcher (Apartment <-> Tide District <-> Cathedral) + Zone Badge */}
-      {entered && (
-        <div style={{ position: 'absolute', top: 18, left: 20, zIndex: 12, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <button
-            onClick={() => engineRef.current?.switchScene('apartment', '电梯上行 · 返回 58F 公寓')}
-            style={navPillStyle(hud.activeScene === 'apartment')}
-          >
-            <Building2 size={13} />
-            <span>58F 公寓</span>
-          </button>
-          <button
-            onClick={() => engineRef.current?.switchScene('district', '前往 1F 潮汐街区')}
-            style={navPillStyle(hud.activeScene === 'district')}
-          >
-            <Compass size={13} />
-            <span>潮汐街区</span>
-          </button>
-          <button
-            onClick={() => engineRef.current?.switchScene('cathedral', '前往圣光大教堂')}
-            style={navPillStyle(hud.activeScene === 'cathedral')}
-          >
-            <Church size={13} />
-            <span>圣光大教堂</span>
-          </button>
-          {hud.activeScene === 'district' && hud.district && (
-            <div style={{ padding: '5px 12px', borderRadius: 999, background: 'rgba(12,18,36,0.42)', border: '1px solid rgba(255,255,255,0.12)', fontSize: 11, color: 'rgba(232,226,216,0.82)', backdropFilter: 'blur(8px)' }}>
-              {hud.district.zoneLabel} · ¥{hud.credits}
+      {/* ===== TOP BAR: Scene Switcher + Minimal Objective Strip + EmberLink & Pause ===== */}
+      {entered && !hud.introActive && (
+        <>
+          <div style={{ position: 'absolute', top: 18, left: 20, zIndex: 14, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <button onClick={() => engineRef.current?.switchScene('apartment', '电梯上行 · 返回 58F 公寓')} style={navPillStyle(hud.activeScene === 'apartment')}>
+              <Building2 size={13} /><span>58F 公寓</span>
+            </button>
+            <button onClick={() => engineRef.current?.switchScene('district', '前往 1F 潮汐街区')} style={navPillStyle(hud.activeScene === 'district')}>
+              <Compass size={13} /><span>潮汐街区</span>
+            </button>
+            <button onClick={() => engineRef.current?.switchScene('cathedral', '前往圣光大教堂')} style={navPillStyle(hud.activeScene === 'cathedral')}>
+              <Church size={13} /><span>圣光大教堂</span>
+            </button>
+            <div style={{ padding: '5px 12px', borderRadius: 999, background: 'rgba(12,18,36,0.48)', border: '1px solid rgba(255,255,255,0.12)', fontSize: 11, color: '#f6d69c', backdropFilter: 'blur(8px)' }}>
+              {hud.activeScene === 'district' && hud.district ? `${hud.district.zoneLabel} · ` : hud.activeScene === 'substation' ? '零灯变电站 · ' : ''}¥{hud.credits}
+            </div>
+          </div>
+
+          <div style={{ position: 'absolute', top: 18, right: 20, zIndex: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button onClick={() => engineRef.current?.toggleTerminal()} style={navPillStyle(hud.terminalOpen)} title="星火终端 (Tab)">
+              <Smartphone size={13} /><span>终端 Tab</span>
+              {unread > 0 && <span style={{ width: 6, height: 6, borderRadius: 99, background: '#f0866a' }} />}
+            </button>
+            <button onClick={() => engineRef.current?.togglePause()} style={navPillStyle(hud.pauseOpen)} title="暂停 / 存档 (Esc)">
+              <Pause size={13} />
+            </button>
+          </div>
+
+          {/* Ultra-minimal Compact Active Quest Strip */}
+          {activeQuest && activeObj && !hud.terminalOpen && !hud.pauseOpen && !hud.dialogueLine && !hud.endingOpen && (
+            <div style={{ position: 'absolute', top: 60, left: 20, zIndex: 12, maxWidth: 340, padding: '8px 13px', borderRadius: 12, background: 'rgba(10,16,30,0.44)', borderLeft: '2px solid rgba(244,202,140,0.68)', backdropFilter: 'blur(8px)', pointerEvents: 'none' }}>
+              <div style={{ fontSize: 10, letterSpacing: '0.16em', color: 'rgba(244,202,140,0.85)' }}>{activeQuest.title}</div>
+              <div style={{ fontSize: 12, color: 'rgba(244,238,228,0.9)', marginTop: 2 }}>{activeObj.label}</div>
+              {carryingDef && (
+                <div style={{ fontSize: 10, color: '#7ee6e0', marginTop: 4, display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <Package size={11} /> 携带中：{carryingDef.name}
+                  {hud.save.carrying === 'ramen_thermos' && <span>（热度 {Math.round(hud.save.thermosWarmth)}%）</span>}
+                </div>
+              )}
             </div>
           )}
-          <button
-            onClick={() => {
-              const order: QualityPreset[] = ['high', 'medium', 'low'];
-              const next = order[(order.indexOf(hud.quality) + 1) % order.length];
-              engineRef.current?.setQuality(next);
-            }}
-            style={{ ...navPillStyle(false), padding: '5px 10px', opacity: 0.78 }}
-            title="切换画质"
-          >
-            <SlidersHorizontal size={12} />
-            <span>{hud.quality === 'high' ? '高' : hud.quality === 'medium' ? '中' : '低'}</span>
-          </button>
+        </>
+      )}
+
+      {/* ===== UPGRADED DIALOGUE UI ===== */}
+      {entered && hud.dialogueLine && (
+        <DialogueBox
+          line={hud.dialogueLine}
+          trust={hud.dialogueTrust}
+          credits={hud.credits}
+          onChoose={(c) => engineRef.current?.selectDialogueChoice(c)}
+        />
+      )}
+
+      {/* ===== EMBERLINK PERSONAL TERMINAL MODAL ===== */}
+      {hud.terminalOpen && (
+        <EmberLinkModal
+          save={hud.save}
+          onClose={() => engineRef.current?.toggleTerminal(false)}
+          onMarkRead={(id) => engineRef.current?.markMessageRead(id)}
+          onFocusQuest={(id) => engineRef.current?.focusQuest(id)}
+          onBuyUpgrade={(id) => engineRef.current?.buyUpgrade(id)}
+        />
+      )}
+
+      {/* ===== PAUSE MENU ===== */}
+      {hud.pauseOpen && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 48, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(8,12,24,0.62)', backdropFilter: 'blur(10px)' }}>
+          <div style={{ width: 'min(380px, 90vw)', padding: '24px 28px', borderRadius: 20, background: 'rgba(14,20,36,0.94)', border: '1px solid rgba(244,202,140,0.32)', color: '#f5ece0', display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ fontSize: 11, letterSpacing: '0.26em', color: 'rgba(244,202,140,0.75)', textAlign: 'center' }}>PAUSED</div>
+            <div style={{ fontSize: 22, fontWeight: 300, letterSpacing: '0.16em', textAlign: 'center', marginBottom: 4 }}>暂停菜单</div>
+            {pauseSettings ? (
+              <SettingsPanel settings={hud.save.settings} onChange={(patch) => engineRef.current?.updateSettings(patch)} onClose={() => setPauseSettings(false)} />
+            ) : (
+              <>
+                <button onClick={() => engineRef.current?.togglePause(false)} style={primaryMenuBtnStyle}>继续游玩</button>
+                <button onClick={() => engineRef.current?.manualSave()} style={secondaryMenuBtnStyle}>手动保存进度</button>
+                <button onClick={() => engineRef.current?.manualLoad()} style={secondaryMenuBtnStyle}>读取手动存档</button>
+                <button onClick={() => setPauseSettings(true)} style={secondaryMenuBtnStyle}>画质与音频设置</button>
+                <button onClick={() => { engineRef.current?.togglePause(false); setEntered(false); }} style={{ ...secondaryMenuBtnStyle, opacity: 0.72 }}>返回标题界面</button>
+              </>
+            )}
+          </div>
         </div>
       )}
 
-      {/* Tide District Named NPC Poetic Dialogue Overlay */}
-      {entered && hud.activeScene === 'district' && hud.districtDialogue !== null && (() => {
-        const node = DISTRICT_DIALOGUES[hud.districtDialogue.npcId][hud.districtDialogue.index];
+      {/* ===== BLACK BOX STORY LOG MODAL (SUBSTATION 03) ===== */}
+      {hud.blackBoxOpen && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(6,10,18,0.72)', backdropFilter: 'blur(10px)' }}>
+          <div style={{ width: 'min(520px, 90vw)', padding: '26px 30px', borderRadius: 20, background: 'rgba(12,18,30,0.95)', border: '1px solid rgba(100,224,218,0.42)', color: '#e6f2f4' }}>
+            <div style={{ fontSize: 10, letterSpacing: '0.24em', color: '#70e2dc' }}>BLACKBOX LOG · SURGE NIGHT 03:17</div>
+            <h3 style={{ margin: '8px 0 14px', fontSize: 18, fontWeight: 400 }}>三号变电站 · 维修主管最后留言</h3>
+            <p style={{ fontSize: 14, lineHeight: 1.82, color: 'rgba(228,238,242,0.88)' }}>
+              「失压峰值已经越过保护阈值……如果不断开北区支路，圣光大教堂地下的避难电源也会跟着熔断。我把最后一格余电锁进了共振核心里，给楼下睡着的人留一条后路。等雨停一点，或者有人找到这枚音叉……替我把街灯重新点亮吧。」
+            </p>
+            <div style={{ marginTop: 18, textAlign: 'right' }}>
+              <button onClick={() => engineRef.current?.dismissBlackBox()} style={primaryMenuBtnStyle}>收起记录</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===== COLLECTIBLE DISCOVERY CARD ===== */}
+      {hud.collectedCard && (() => {
+        const def = COLLECTIBLE_DEFS[hud.collectedCard];
         return (
-          <div
-            style={{
-              position: 'absolute',
-              bottom: 84,
-              left: '50%',
-              transform: 'translateX(-50%)',
-              width: 'min(620px, 88vw)',
-              padding: '18px 24px',
-              borderRadius: 16,
-              background: 'rgba(12, 18, 36, 0.80)',
-              border: '1px solid rgba(244, 202, 140, 0.30)',
-              backdropFilter: 'blur(14px)',
-              color: '#f5ece0',
-              zIndex: 18,
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 }}>
-              <span style={{ fontSize: 13, letterSpacing: '0.16em', color: '#f2cb8a' }}>{node.speaker}</span>
-              <span style={{ fontSize: 11, color: 'rgba(220,224,235,0.62)' }}>{node.role} · 余额 ¥{hud.credits}</span>
-            </div>
-            <div style={{ fontSize: 15, lineHeight: 1.72, color: 'rgba(245, 238, 226, 0.94)', marginBottom: 14 }}>
-              {node.text}
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {node.replies.map((r, i) => (
-                <button
-                  key={i}
-                  onClick={() => engineRef.current?.selectDistrictReply(r.next, r.buyItem)}
-                  style={{
-                    padding: '6px 14px',
-                    borderRadius: 999,
-                    border: '1px solid rgba(244, 202, 140, 0.35)',
-                    background: r.buyItem ? 'rgba(110, 214, 208, 0.16)' : 'rgba(238, 186, 118, 0.14)',
-                    color: r.buyItem ? '#c9f4f0' : '#f8e5c4',
-                    fontSize: 12,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {r.label}
-                </button>
-              ))}
+          <div style={{ position: 'fixed', inset: 0, zIndex: 52, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(8,12,24,0.68)', backdropFilter: 'blur(10px)' }}>
+            <div style={{ width: 'min(440px, 90vw)', padding: '28px 30px', borderRadius: 22, background: 'linear-gradient(160deg, rgba(18,24,42,0.96), rgba(12,16,28,0.98))', border: `1px solid ${def.accentColor}88`, textAlign: 'center', color: '#f6eee0', boxShadow: `0 0 60px ${def.accentColor}28` }}>
+              <Sparkles size={28} color={def.accentColor} style={{ margin: '0 auto 10px' }} />
+              <div style={{ fontSize: 10, letterSpacing: '0.26em', color: def.accentColor }}>{def.shortTag}</div>
+              <div style={{ fontSize: 22, fontWeight: 400, marginTop: 6 }}>{def.name}</div>
+              <p style={{ fontSize: 13, lineHeight: 1.75, color: 'rgba(232,226,216,0.84)', marginTop: 12 }}>{def.lore}</p>
+              <div style={{ fontSize: 11, color: '#8ae4bc', marginTop: 10 }}>已带回 58F 公寓展示 · 探索奖励 +¥40</div>
+              <button onClick={() => engineRef.current?.dismissCollectedCard()} style={{ ...primaryMenuBtnStyle, marginTop: 18 }}>收入收藏</button>
             </div>
           </div>
         );
       })()}
 
-      {/* Minimalist Poetic Dialogue Overlay for Sister Serene */}
-      {entered && hud.activeScene === 'cathedral' && hud.dialogueIndex !== null && (
-        <div
-          style={{
-            position: 'absolute',
-            bottom: 84,
-            left: '50%',
-            transform: 'translateX(-50%)',
-            width: 'min(620px, 88vw)',
-            padding: '18px 24px',
-            borderRadius: 16,
-            background: 'rgba(12, 18, 36, 0.78)',
-            border: '1px solid rgba(244, 202, 140, 0.28)',
-            backdropFilter: 'blur(14px)',
-            color: '#f5ece0',
-            zIndex: 18,
-          }}
-        >
-          <div style={{ fontSize: 12, letterSpacing: '0.18em', color: '#f2cb8a', marginBottom: 8 }}>
-            {SISTER_SERENE_DIALOGUE[hud.dialogueIndex].speaker}
-          </div>
-          <div style={{ fontSize: 15, lineHeight: 1.75, color: 'rgba(245, 238, 226, 0.94)', marginBottom: 14 }}>
-            {SISTER_SERENE_DIALOGUE[hud.dialogueIndex].text}
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {SISTER_SERENE_DIALOGUE[hud.dialogueIndex].replies.map((r, i) => (
-              <button
-                key={i}
-                onClick={() => engineRef.current?.selectDialogueReply(r.next)}
-                style={{
-                  padding: '6px 14px',
-                  borderRadius: 999,
-                  border: '1px solid rgba(244, 202, 140, 0.35)',
-                  background: 'rgba(238, 186, 118, 0.14)',
-                  color: '#f8e5c4',
-                  fontSize: 12,
-                  cursor: 'pointer',
-                }}
-              >
-                {r.label}
-              </button>
-            ))}
+      {/* ===== CHAPTER 1 COMPLETION EPILOGUE CARD ===== */}
+      {hud.endingOpen && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 55, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(8,12,24,0.78)', backdropFilter: 'blur(14px)' }}>
+          <div style={{ width: 'min(520px, 92vw)', padding: '34px 36px', borderRadius: 24, background: 'linear-gradient(165deg, rgba(18,25,46,0.96), rgba(12,16,30,0.98))', border: '1px solid rgba(244,202,140,0.48)', textAlign: 'center', color: '#f8f0e2' }}>
+            <div style={{ fontSize: 11, letterSpacing: '0.32em', color: 'rgba(244,202,140,0.82)' }}>CHAPTER I COMPLETE</div>
+            <h2 style={{ margin: '10px 0 8px', fontSize: 30, fontWeight: 300, letterSpacing: '0.18em' }}>重新点亮</h2>
+            <p style={{ fontSize: 14, lineHeight: 1.8, color: 'rgba(235,228,218,0.84)' }}>
+              潮汐主街的暖光重新映在雨水上，圣光大教堂的钟声穿过了三年的沉寂。而你的终端里，刚收到一条来自外海二号浮标站的微弱回应……
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'space-around', margin: '22px 0', padding: '14px 0', borderTop: '1px solid rgba(255,255,255,0.1)', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
+              <div>
+                <div style={{ fontSize: 20, color: '#f4cf8e' }}>{hud.save.collectibles.length} / 5</div>
+                <div style={{ fontSize: 11, color: 'rgba(220,224,235,0.62)' }}>稀有收藏</div>
+              </div>
+              <div>
+                <div style={{ fontSize: 20, color: '#7ee6dc' }}>{hud.save.upgrades.length} / 5</div>
+                <div style={{ fontSize: 11, color: 'rgba(220,224,235,0.62)' }}>公寓成长</div>
+              </div>
+              <div>
+                <div style={{ fontSize: 20, color: '#f4cf8e' }}>¥{hud.credits}</div>
+                <div style={{ fontSize: 11, color: 'rgba(220,224,235,0.62)' }}>剩余存款</div>
+              </div>
+            </div>
+            <button onClick={() => engineRef.current?.dismissEnding()} style={primaryMenuBtnStyle}>继续自由探索</button>
           </div>
         </div>
       )}
 
-      {/* Ultra-minimal unobtrusive HUD once inside */}
-      {entered && (
-        <>
-          <div
-            style={{
-              position: 'absolute',
-              bottom: 22,
-              left: '50%',
-              transform: 'translateX(-50%)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10,
-              padding: '7px 14px',
-              borderRadius: 999,
-              background: 'rgba(12, 18, 34, 0.42)',
-              border: '1px solid rgba(245, 224, 192, 0.16)',
-              backdropFilter: 'blur(10px)',
-              fontSize: 12,
-              color: 'rgba(240, 232, 220, 0.85)',
-              pointerEvents: 'auto',
-              zIndex: 10,
-            }}
-          >
-            {hud.activeScene === 'apartment' ? (
-              <>
-                <button
-                  onClick={() => engineRef.current?.toggleSit()}
-                  style={pillStyle(hud.seated || hud.nearSofa)}
-                  title="坐在沙发 / 起身 (E)"
-                >
-                  <Armchair size={14} />
-                  <span>{hud.seated ? '起身 E' : '静坐 E'}</span>
+      {/* ===== CONTEXTUAL BOTTOM ACTION PILL ===== */}
+      {entered && !hud.introActive && !hud.terminalOpen && !hud.pauseOpen && !hud.dialogueLine && !hud.endingOpen && (
+        <div style={{ position: 'absolute', bottom: 22, left: '50%', transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: 10, padding: '7px 14px', borderRadius: 999, background: 'rgba(12, 18, 34, 0.48)', border: '1px solid rgba(245, 224, 192, 0.18)', backdropFilter: 'blur(10px)', fontSize: 12, color: 'rgba(240, 232, 220, 0.88)', zIndex: 10 }}>
+          {hud.activeScene === 'apartment' ? (
+            <>
+              {hud.nearTerminal && !hud.seated && (
+                <button onClick={() => engineRef.current?.toggleTerminal(true)} style={pillStyle(true)}>
+                  <Smartphone size={14} /><span>星火终端 E</span>
                 </button>
-                <button
-                  onClick={() => engineRef.current?.toggleLights()}
-                  style={pillStyle(hud.lightsOn)}
-                  title="主灯开关 (L)"
-                >
-                  <Lamp size={14} />
-                  <span>{hud.lightsOn ? '主灯 L' : '夜灯 L'}</span>
+              )}
+              <button onClick={() => engineRef.current?.toggleSit()} style={pillStyle(hud.seated || hud.nearSofa)}>
+                <Armchair size={14} /><span>{hud.seated ? '起身 E' : '静坐 E'}</span>
+              </button>
+              <button onClick={() => engineRef.current?.toggleLights()} style={pillStyle(hud.lightsOn)}>
+                <Lamp size={14} /><span>{hud.lightsOn ? '主灯 L' : '夜灯 L'}</span>
+              </button>
+              <button onClick={() => engineRef.current?.toggleMusic()} style={pillStyle(hud.musicOn)}>
+                <Music size={14} /><span>{hud.musicOn ? '音乐 M' : '静音 M'}</span>
+              </button>
+              <button onClick={() => engineRef.current?.cycleRain()} style={pillStyle(true)}>
+                <CloudRain size={14} /><span>雨声 R</span>
+              </button>
+              <button onClick={() => engineRef.current?.switchScene('district', '电梯下行 · 58F → 1F 潮汐街区')} style={pillStyle(true)}>
+                <ArrowUpDown size={14} /><span>下楼 G</span>
+              </button>
+            </>
+          ) : hud.activeScene === 'substation' ? (
+            <>
+              {hud.substationPrompt && (
+                <button onClick={() => engineRef.current?.handleSubstationInteract()} style={pillStyle(true)}>
+                  <Sparkles size={14} /><span>{hud.substationPrompt}</span>
                 </button>
-                <button
-                  onClick={() => engineRef.current?.toggleMusic()}
-                  style={pillStyle(hud.musicOn)}
-                  title="唱片音乐 (M)"
-                >
-                  <Music size={14} />
-                  <span>{hud.musicOn ? '音乐 M' : '静音 M'}</span>
-                </button>
-                <button
-                  onClick={() => engineRef.current?.cycleRain()}
-                  style={pillStyle(true)}
-                  title="雨势调节 (R)"
-                >
-                  <CloudRain size={14} />
-                  <span>雨声 R</span>
-                </button>
-                <button
-                  onClick={() => engineRef.current?.switchScene('district', '电梯下行 · 58F → 1F 潮汐街区')}
-                  style={pillStyle(true)}
-                  title="乘坐电梯下楼 (G)"
-                >
-                  <ArrowUpDown size={14} />
-                  <span>下楼 G</span>
-                </button>
-              </>
-            ) : hud.activeScene === 'district' ? (
-              <>
-                {hud.district?.nearNPC && hud.districtDialogue === null && (
-                  <button onClick={() => engineRef.current?.handleDistrictInteract()} style={pillStyle(true)}>
-                    <MessageCircle size={14} />
-                    <span>与{hud.district.nearNPC.label}交谈 E</span>
-                  </button>
-                )}
-                {hud.district?.nearElevator && (
-                  <button onClick={() => engineRef.current?.handleDistrictInteract()} style={pillStyle(true)}>
-                    <ArrowUpDown size={14} />
-                    <span>乘坐电梯回公寓 E</span>
-                  </button>
-                )}
-                {hud.district?.nearSkywalkLift && (
-                  <button onClick={() => engineRef.current?.handleDistrictInteract()} style={pillStyle(true)}>
-                    <ArrowUpDown size={14} />
-                    <span>{hud.district.onSkywalk ? '降回街面 E' : '前往观景步道 E'}</span>
-                  </button>
-                )}
-                {hud.district?.nearCathedralGate && (
-                  <button onClick={() => engineRef.current?.handleDistrictInteract()} style={pillStyle(true)}>
-                    <Church size={14} />
-                    <span>步入圣光大教堂 E</span>
-                  </button>
-                )}
-                {(hud.seated || hud.district?.nearSeat) && (
-                  <button onClick={() => engineRef.current?.toggleDistrictSit()} style={pillStyle(true)}>
-                    <Armchair size={14} />
-                    <span>{hud.seated ? '起身 E' : `坐下 · ${hud.district?.nearSeat?.label} E`}</span>
-                  </button>
-                )}
-                <button onClick={() => engineRef.current?.toggleMusic()} style={pillStyle(hud.musicOn)} title="街区环境音 (M)">
-                  <Music size={14} />
-                  <span>{hud.musicOn ? '音景 M' : '静音 M'}</span>
-                </button>
-              </>
-            ) : (
-              <>
-                {hud.cathedral?.nearSister && hud.dialogueIndex === null && (
-                  <button onClick={() => engineRef.current?.handleCathedralInteract()} style={pillStyle(true)}>
-                    <MessageCircle size={14} />
-                    <span>交谈 E</span>
-                  </button>
-                )}
-                {hud.cathedral?.nearCandle && (
-                  <button onClick={() => engineRef.current?.handleCathedralInteract()} style={pillStyle(true)}>
-                    <Flame size={14} />
-                    <span>点烛 E</span>
-                  </button>
-                )}
-                <button
-                  onClick={() => engineRef.current?.toggleCathedralSit()}
-                  style={pillStyle(Boolean(hud.seated || hud.cathedral?.nearPew))}
-                  title="坐在长椅 / 起身 (E)"
-                >
-                  <Armchair size={14} />
-                  <span>{hud.seated ? '起身 E' : '静坐 E'}</span>
-                </button>
-                <button
-                  onClick={() => engineRef.current?.toggleMusic()}
-                  style={pillStyle(hud.musicOn)}
-                  title="管风琴与圣咏 (M)"
-                >
-                  <Music size={14} />
-                  <span>{hud.musicOn ? '圣咏 M' : '静音 M'}</span>
-                </button>
-              </>
-            )}
-          </div>
-
-          {!hud.pointerLocked && !hud.seated && (
-            <div
-              onClick={() => engineRef.current?.enterExperience()}
-              style={{
-                position: 'absolute',
-                top: 18,
-                right: 20,
-                fontSize: 11,
-                letterSpacing: '0.1em',
-                color: 'rgba(235, 226, 212, 0.62)',
-                background: 'rgba(12, 18, 34, 0.34)',
-                border: '1px solid rgba(255,255,255,0.12)',
-                borderRadius: 999,
-                padding: '5px 12px',
-                cursor: 'pointer',
-              }}
-            >
-              点击画面锁定视角 / 按住拖拽环视 · WASD 移动 · 空格 跳跃
-            </div>
+              )}
+              <button onClick={() => engineRef.current?.toggleMusic()} style={pillStyle(hud.musicOn)}>
+                <Music size={14} /><span>{hud.musicOn ? '氛围 M' : '静音 M'}</span>
+              </button>
+            </>
+          ) : hud.activeScene === 'district' ? (
+            <>
+              {hud.district?.nearRamenBreaker && (
+                <button onClick={() => engineRef.current?.handleDistrictInteract()} style={pillStyle(true)}><Wrench size={14} /><span>修复分流开关 E</span></button>
+              )}
+              {hud.district?.nearStreetBox && (
+                <button onClick={() => engineRef.current?.handleDistrictInteract()} style={pillStyle(true)}><Wrench size={14} /><span>修复路灯配电箱 E</span></button>
+              )}
+              {hud.district?.nearBookshopDrop && (
+                <button onClick={() => engineRef.current?.handleDistrictInteract()} style={pillStyle(true)}><Package size={14} /><span>送达豚骨汤 E</span></button>
+              )}
+              {hud.district?.nearSkywalkCapsule && (
+                <button onClick={() => engineRef.current?.handleDistrictInteract()} style={pillStyle(true)}><Sparkles size={14} /><span>拾取信号密封筒 E</span></button>
+              )}
+              {hud.district?.nearAstrolabeHub && (
+                <button onClick={() => engineRef.current?.handleDistrictInteract()} style={pillStyle(true)}><Wrench size={14} /><span>启动星盘枢纽 E</span></button>
+              )}
+              {hud.district?.nearCollectible && (
+                <button onClick={() => engineRef.current?.handleDistrictInteract()} style={pillStyle(true)}><Sparkles size={14} /><span>拾取藏品 E</span></button>
+              )}
+              {hud.district?.nearSubstationHatch && (
+                <button onClick={() => engineRef.current?.handleDistrictInteract()} style={pillStyle(true)}><DoorOpen size={14} /><span>{hud.save.flags.substationUnlocked ? '进入三号变电站 E' : '查看上锁铁门 E'}</span></button>
+              )}
+              {hud.district?.nearNPC && (
+                <button onClick={() => engineRef.current?.handleDistrictInteract()} style={pillStyle(true)}><MessageCircle size={14} /><span>与{hud.district.nearNPC.label}交谈 E</span></button>
+              )}
+              {!hud.district?.nearNPC && hud.district?.nearMinorNPC && (
+                <button onClick={() => engineRef.current?.handleDistrictInteract()} style={pillStyle(true)}><MessageCircle size={14} /><span>与{hud.district.nearMinorNPC.label}搭话 E</span></button>
+              )}
+              {hud.district?.nearElevator && (
+                <button onClick={() => engineRef.current?.handleDistrictInteract()} style={pillStyle(true)}><ArrowUpDown size={14} /><span>回 58F 公寓 E</span></button>
+              )}
+              {hud.district?.nearSkywalkLift && (
+                <button onClick={() => engineRef.current?.handleDistrictInteract()} style={pillStyle(true)}><ArrowUpDown size={14} /><span>{hud.district.onSkywalk ? '降回街面 E' : '前往观景步道 E'}</span></button>
+              )}
+              {hud.district?.nearCathedralGate && (
+                <button onClick={() => engineRef.current?.handleDistrictInteract()} style={pillStyle(true)}><Church size={14} /><span>步入圣光大教堂 E</span></button>
+              )}
+              {(hud.seated || hud.district?.nearSeat) && (
+                <button onClick={() => engineRef.current?.toggleDistrictSit()} style={pillStyle(true)}><Armchair size={14} /><span>{hud.seated ? '起身 E' : `坐下 E`}</span></button>
+              )}
+              <button onClick={() => engineRef.current?.toggleMusic()} style={pillStyle(hud.musicOn)}><Music size={14} /><span>{hud.musicOn ? '音景 M' : '静音 M'}</span></button>
+            </>
+          ) : (
+            <>
+              {hud.nearClimaxStand && (
+                <button onClick={() => engineRef.current?.handleCathedralInteract()} style={pillStyle(true)}><Sparkles size={14} /><span>点亮共振灯芯 E</span></button>
+              )}
+              {hud.cathedral?.nearSister && (
+                <button onClick={() => engineRef.current?.handleCathedralInteract()} style={pillStyle(true)}><MessageCircle size={14} /><span>与瑟琳交谈 E</span></button>
+              )}
+              {hud.cathedral?.nearCandle && !hud.nearClimaxStand && (
+                <button onClick={() => engineRef.current?.handleCathedralInteract()} style={pillStyle(true)}><Flame size={14} /><span>点烛 E</span></button>
+              )}
+              <button onClick={() => engineRef.current?.toggleCathedralSit()} style={pillStyle(Boolean(hud.seated || hud.cathedral?.nearPew))}>
+                <Armchair size={14} /><span>{hud.seated ? '起身 E' : '静坐 E'}</span>
+              </button>
+              <button onClick={() => engineRef.current?.toggleMusic()} style={pillStyle(hud.musicOn)}>
+                <Music size={14} /><span>{hud.musicOn ? '圣咏 M' : '静音 M'}</span>
+              </button>
+            </>
           )}
-        </>
+        </div>
       )}
     </div>
   );
 }
+
+const primaryMenuBtnStyle: React.CSSProperties = {
+  padding: '11px 30px',
+  borderRadius: 999,
+  border: '1px solid rgba(244, 202, 140, 0.65)',
+  background: 'rgba(238, 186, 118, 0.20)',
+  color: '#fff2d8',
+  fontSize: 14,
+  letterSpacing: '0.18em',
+  cursor: 'pointer',
+  backdropFilter: 'blur(10px)',
+};
+
+const secondaryMenuBtnStyle: React.CSSProperties = {
+  padding: '10px 26px',
+  borderRadius: 999,
+  border: '1px solid rgba(255, 255, 255, 0.2)',
+  background: 'rgba(18, 26, 48, 0.56)',
+  color: '#e6dccb',
+  fontSize: 13,
+  letterSpacing: '0.14em',
+  cursor: 'pointer',
+  backdropFilter: 'blur(10px)',
+};
 
 function navPillStyle(active: boolean): React.CSSProperties {
   return {
@@ -534,7 +575,7 @@ function navPillStyle(active: boolean): React.CSSProperties {
     padding: '5px 12px',
     borderRadius: 999,
     border: active ? '1px solid rgba(244, 202, 140, 0.55)' : '1px solid rgba(244, 202, 140, 0.24)',
-    background: active ? 'rgba(238, 186, 118, 0.24)' : 'rgba(12, 18, 36, 0.46)',
+    background: active ? 'rgba(238, 186, 118, 0.24)' : 'rgba(12, 18, 36, 0.50)',
     color: active ? '#fff0d4' : '#e6dac4',
     fontSize: 12,
     letterSpacing: '0.06em',
@@ -551,7 +592,7 @@ function pillStyle(active: boolean): React.CSSProperties {
     padding: '4px 10px',
     borderRadius: 999,
     border: 'none',
-    background: active ? 'rgba(238, 186, 118, 0.22)' : 'transparent',
+    background: active ? 'rgba(238, 186, 118, 0.24)' : 'transparent',
     color: active ? '#f8dfb8' : 'rgba(218, 214, 206, 0.65)',
     cursor: 'pointer',
     fontSize: 12,
