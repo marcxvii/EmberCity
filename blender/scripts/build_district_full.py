@@ -197,29 +197,27 @@ def build_all():
         meta['steamVents'].append(dl.b2t(0.8 if my != -2 else -1.1, my, 0.10))
 
     # --- Ember Residence Apron (Blender Y: -64..-58, Z: +0.16) ---
-    bg.add_box((0, -63.0, 0.08), (44.0, 12.0, 0.16), mats['plaza_stone'])
-    # --- West Neon Alley ("汐影巷") Cobblestone Ground (X: -32..-18, Blender Y: -58..+24) ---
-    bg.add_box((-25.0, -17.0, 0.08), (16.0, 84.0, 0.16), mats['cobble'])
-    # Connecting cross-alleys linking Main St <-> West Alley (Blender Y: -44..-41 & -27..-20 & +3..+6)
-    bg.add_box((-14.5, -42.5, 0.08), (14.0, 4.2, 0.16), mats['cobble'])
-    bg.add_box((-14.5, -23.5, 0.08), (14.0, 7.6, 0.16), mats['cobble'])
-    bg.add_box((-14.5, 4.5, 0.08), (14.0, 4.6, 0.16), mats['cobble'])
+    bg.add_box((0, -63.0, 0.08), (48.0, 14.0, 0.16), mats['plaza_stone'])
+    # --- Sealed Continuous West District & Alley Cobblestone Ground (X: -44..-8.8, Blender Y: -64..+26) ---
+    # Eliminates ALL visual cracks/voids under Ramen Stall niche, StarTide Mart & West Alley edge!
+    bg.add_box((-26.4, -19.0, 0.08), (35.2, 92.0, 0.16), mats['cobble'])
+    # --- Sealed Continuous East Sidewalk/Lane/Plaza Base (X: +8.8..+54, Blender Y: -64..+26) ---
+    bg.add_box((31.4, -19.0, 0.08), (45.2, 92.0, 0.16), mats['cobble'])
 
-    # --- East Quiet Lane ("听雨窄巷") (X: +8.8..+44, Blender Y: -47..-37 -> Three Z: +37..+47) ---
-    bg.add_box((26.4, -42.0, 0.08), (35.5, 10.2, 0.16), mats['cobble'])
-
-    # --- Pocket Rest Plaza ("雨息庭院") (X: +8.8..+28.0, Blender Y: -6.5..+14.0 -> Three Z: -14..+6.5) ---
-    bg.add_box((18.4, 3.75, 0.08), (19.6, 20.6, 0.16), mats['plaza_stone'])
+    # --- Pocket Rest Plaza ("雨息庭院") Paving Overcoat (X: +8.8..+28.0, Blender Y: -6.5..+14.0 -> Three Z: -14..+6.5) ---
+    bg.add_box((18.4, 3.75, 0.09), (19.6, 20.6, 0.16), mats['plaza_stone'])
     # Low curved dark stone water trough + gentle glowing strip inside Pocket Plaza
     bp.add_box((17.6, 4.0, 0.34), (5.8, 5.8, 0.36), mats['trim_dark'], bevel=0.04)
     bp.add_box((17.6, 4.0, 0.44), (5.1, 5.1, 0.12), mats['water'])
-    # Kinetic Brass & Light Ring Monument Sculpture (Focal Art Piece!)
+    # Kinetic Brass & Light Ring Monument Sculpture (grounded cleanly via solid central gimbal axle!)
     sc_cx, sc_cy = 17.6, 4.0
-    bp.add_cylinder((sc_cx, sc_cy, 0.44), (sc_cx, sc_cy, 1.35), 0.72, 0.48, 12, mats['trim_stone'])
-    bp.add_cylinder((sc_cx, sc_cy, 1.35), (sc_cx, sc_cy, 1.55), 0.56, 0.56, 12, mats['brass'])
-    # Interlocking floating sculptural brass rings (static anchor + animated center added in Three.js)
+    bp.add_cylinder((sc_cx, sc_cy, 0.44), (sc_cx, sc_cy, 1.28), 0.78, 0.52, 16, mats['trim_dark'])
+    bp.add_cylinder((sc_cx, sc_cy, 1.28), (sc_cx, sc_cy, 1.46), 0.62, 0.62, 16, mats['brass'])
+    # Central vertical brass gimbal shaft physically supporting outer rings!
+    bp.add_cylinder((sc_cx, sc_cy, 1.46), (sc_cx, sc_cy, 4.86), 0.095, 0.095, 10, mats['brass'])
+    bp.add_sphere((sc_cx, sc_cy, 4.92), 0.14, mats['brass'], segs=10, rings=8)
     for ang in (0.0, 1.05):
-        n_seg = 24
+        n_seg = 32
         rr = 1.65 if ang == 0 else 1.25
         prev = None
         for i in range(n_seg + 1):
@@ -227,7 +225,7 @@ def build_all():
             v = Vector((math.cos(t) * rr, 0.0, math.sin(t) * rr))
             v = Euler((0.28, ang, 0.6), 'XYZ').to_matrix() @ v + Vector((sc_cx, sc_cy, 3.2))
             if prev is not None:
-                bp.add_cylinder(prev, v, 0.085, 0.085, 6, mats['brass'])
+                bp.add_cylinder(prev, v, 0.075, 0.075, 8, mats['brass'])
             prev = v
     # Pocket Plaza timber bench platforms + birch tree planters
     for bx, by, bw, bd, rot in [
@@ -252,17 +250,28 @@ def build_all():
     # --- Sunken Civic & Cathedral Plaza (Inspired by Ref 6! Blender Y: +26..+56 -> Three Z: -56..-26) ---
     # Sunken floor basin at Z = -1.20
     bg.add_box((0, 40.0, -1.30), (36.0, 30.0, 0.20), mats['plaza_stone'])
-    # Central circular reflecting pool + brass rings
-    bg.add_cylinder((0, 40.0, -1.22), (0, 40.0, -1.16), 9.4, 9.4, 32, mats['trim_dark'])
-    bg.add_cylinder((0, 40.0, -1.18), (0, 40.0, -1.13), 8.7, 8.7, 32, mats['water'])
-    bg.add_cylinder((0, 40.0, -1.18), (0, 40.0, -1.04), 3.4, 3.4, 24, mats['plaza_stone'])
+    # Central circular reflecting pool + hollow granite coping ring (water stays wide open & reflective!)
+    bg.add_cylinder((0, 40.0, -1.24), (0, 40.0, -1.16), 9.2, 9.2, 36, mats['trim_dark'])
+    bg.add_cylinder((0, 40.0, -1.20), (0, 40.0, -1.12), 8.8, 8.8, 36, mats['water'])
+    n_cop = 32
+    for i in range(n_cop):
+        a0 = (i / n_cop) * math.tau
+        a1 = ((i + 1) / n_cop) * math.tau
+        am = (a0 + a1) * 0.5
+        seg_l = 2.0 * 9.35 * math.sin(math.pi / n_cop) + 0.06
+        bg.add_box((math.cos(am) * 9.35, 40.0 + math.sin(am) * 9.35, -1.10),
+                   (0.95, seg_l, 0.24), mats['trim_stone'], rot_euler=(0, 0, am))
+    bg.add_cylinder((0, 40.0, -1.18), (0, 40.0, -0.98), 3.6, 3.6, 28, mats['trim_stone'])
+    bg.add_cylinder((0, 40.0, -0.98), (0, 40.0, -0.92), 3.1, 3.1, 24, mats['brass'])
     # Central Monumental Astrolabe Clock Sculpture (Ref 6 centerpiece!)
-    bp.add_cylinder((0, 40.0, -1.04), (0, 40.0, 0.35), 2.1, 1.45, 12, mats['trim_stone'])
-    bp.add_cylinder((0, 40.0, 0.35), (0, 40.0, 1.05), 1.05, 0.85, 12, mats['brass'])
-    bp.add_cylinder((0, 40.0, 1.05), (0, 40.0, 3.15), 0.38, 0.30, 8, mats['trim_dark'])
-    bp.add_cylinder((0, 39.88, 3.95), (0, 40.12, 3.95), 1.75, 1.75, 24, mats['brass'])
-    bp.add_cylinder((0, 39.82, 3.95), (0, 40.18, 3.95), 1.38, 1.38, 24, mats['win_soft'])
-    bp.add_sphere((0, 40.0, 6.05), 0.32, mats['lamp_glow'], segs=10, rings=8)
+    bp.add_cylinder((0, 40.0, -0.92), (0, 40.0, 0.35), 1.95, 1.40, 16, mats['trim_dark'])
+    bp.add_cylinder((0, 40.0, 0.35), (0, 40.0, 0.55), 1.48, 1.48, 16, mats['brass'])
+    bp.add_cylinder((0, 40.0, 0.55), (0, 40.0, 1.08), 1.02, 0.84, 16, mats['trim_stone'])
+    bp.add_cylinder((0, 40.0, 1.08), (0, 40.0, 1.24), 0.90, 0.90, 16, mats['brass'])
+    bp.add_cylinder((0, 40.0, 1.24), (0, 40.0, 3.15), 0.36, 0.28, 10, mats['trim_dark'])
+    bp.add_cylinder((0, 39.88, 3.95), (0, 40.12, 3.95), 1.75, 1.75, 28, mats['brass'])
+    bp.add_cylinder((0, 39.82, 3.95), (0, 40.18, 3.95), 1.38, 1.38, 28, mats['win_soft'])
+    bp.add_sphere((0, 40.0, 6.05), 0.28, mats['lamp_glow'], segs=12, rings=8)
 
     # Upper surrounding terrace promenades around sunken basin (Z = +0.16!)
     bg.add_box((-23.0, 41.0, 0.08), (12.0, 32.0, 0.16), mats['plaza_stone'])
@@ -360,7 +369,7 @@ def build_all():
     bg.add_box((0.0, -46.0, mono_z - 0.55), (124.0, 3.8, 1.15), mats['trim_dark'])
     for side in (-1, 1):
         bg.add_box((0.0, -46.0 + side * 1.92, mono_z + 0.15), (124.0, 0.16, 0.18), mats['neon_cyan'])
-    for sx in (-26.0, 26.0):
+    for sx in (-31.6, 28.0):
         bg.add_box((sx, -46.0, mono_z * 0.5 - 0.5), (2.2, 2.4, mono_z), mats['concrete_base'])
 
     # =========================================================================
@@ -421,9 +430,14 @@ def build_all():
         (26.0, 22.0, 14.0, 12.0, 17.5, 'civic', ('W', 'S', 'N'), True),                   # Low pavilion north of Pocket Plaza
         (50.0, -42.0, 14.0, 20.0, 20.0, 'tenement', ('W',), True),                        # Terminating East Quiet Lane!
 
-        # Sunken Plaza Symmetrical Colonnade Terrace Wings (Inspired by Ref 6!)
+    # Sunken Plaza Symmetrical Colonnade Terrace Wings (Inspired by Ref 6!)
         (-28.5, 41.0, 14.0, 30.0, 18.5, 'civic', ('E', 'S'), True),
         (28.5, 41.0, 14.0, 30.0, 18.5, 'civic', ('W', 'S'), True),
+        # Cathedral Forecourt Boulevard Flanking Arcades (eliminates empty dark-blue horizon behind arch!)
+        (-29.0, 74.0, 15.0, 28.0, 20.0, 'civic', ('E', 'S', 'N'), True),
+        (29.0, 74.0, 15.0, 28.0, 20.0, 'civic', ('W', 'S', 'N'), True),
+        (-31.0, 106.0, 16.0, 28.0, 24.0, 'deco', ('E', 'S', 'N'), True),
+        (31.0, 106.0, 16.0, 28.0, 24.0, 'deco', ('W', 'S', 'N'), True),
     ]
     for idx, (cx, by, w, d, h, style, fdirs, gshop) in enumerate(buildings):
         # Leave ground floor carved clear for W2 (StarTide Mart), W3 (Ember Cafe), and E2 (Repair Bay)!
@@ -452,9 +466,18 @@ def build_all():
         bi.add_cylinder((lx, ly, 3.25), (lx, ly, 4.50), 0.02, 0.02, 6, mats['metal_dark'])
         bi.add_cylinder((lx, ly, 3.05), (lx, ly, 3.28), 0.26, 0.14, 10, mats['brass'])
         bi.add_sphere((lx, ly, 2.98), 0.16, mats['lamp_glow'])
-    # Solid West & South walls, glazed North & East storefront (open entrance at Y:-8.5..-5.5!)
+    # Solid West & South walls with dark walnut wainscoting + brick exterior cladding (NO bare cream walls!)
     bi.add_box((cf_x0 + 0.18, cf_cy, 2.4), (0.36, cf_y1 - cf_y0, 4.5), mats['plaster_warm'])
+    bi.add_box((cf_x0 + 0.02, cf_cy, 2.4), (0.10, cf_y1 - cf_y0, 4.5), mats['brick'])
+    bi.add_box((cf_x0 + 0.36, cf_cy, 0.72), (0.08, cf_y1 - cf_y0 - 0.4, 1.15), mats['wood_walnut'])
     bi.add_box((cf_cx, cf_y0 + 0.18, 2.4), (cf_x1 - cf_x0, 0.36, 4.5), mats['plaster_warm'])
+    bi.add_box((cf_cx, cf_y0 + 0.02, 2.4), (cf_x1 - cf_x0, 0.10, 4.5), mats['brick'])
+    bi.add_box((cf_cx, cf_y0 + 0.36, 0.72), (cf_x1 - cf_x0 - 0.4, 0.08, 1.15), mats['wood_walnut'])
+    # Brick pilasters flanking exterior South & West walls
+    for px in (-20.2, -16.5, -12.6, -9.0):
+        bi.add_box((px, cf_y0 - 0.06, 2.4), (0.42, 0.22, 4.6), mats['trim_dark'])
+    for py in (-11.6, -7.2, -2.8, 1.6):
+        bi.add_box((cf_x0 - 0.06, py, 2.4), (0.22, 0.42, 4.6), mats['trim_dark'])
     # East glass front mullions with OPEN doorway between Y = -8.4 and Y = -5.6!
     for seg_y, seg_l in [(-10.2, 3.6), (-1.8, 7.6)]:
         bi.add_box((cf_x1 - 0.12, seg_y, 0.42), (0.28, seg_l, 0.56), mats['trim_dark'])
@@ -467,18 +490,16 @@ def build_all():
     # North corner floor-to-ceiling window (views toward Plaza & Cathedral!)
     bi.add_box((cf_cx, cf_y1 - 0.12, 0.42), (cf_x1 - cf_x0, 0.28, 0.56), mats['trim_dark'])
     bi.add_box((cf_cx, cf_y1 - 0.12, 2.55), (cf_x1 - cf_x0 - 0.4, 0.08, 3.70), mats['glass_clear'])
-    # Barista Walnut Counter + Espresso Machine + Pastry Display Case + Back Shelving
+    # Barista Walnut Counter + Pastry Display Case + Back Shelving (sleek espresso bar built in Three.js clear of sightline!)
     bi.add_box((-16.2, -5.0, 0.68), (1.05, 6.8, 1.02), mats['wood_walnut'], bevel=0.03)
     bi.add_box((-16.2, -5.0, 1.21), (1.16, 6.9, 0.08), mats['plaza_stone'], bevel=0.015)
-    # Espresso machine + brass steam wand + cups!
-    bi.add_box((-16.15, -6.4, 1.48), (0.56, 0.78, 0.48), mats['metal_dark'], bevel=0.03)
-    bi.add_box((-15.92, -6.4, 1.62), (0.14, 0.56, 0.12), mats['brass'])
-    # Pastry glass case
-    bi.add_box((-16.15, -3.4, 1.44), (0.54, 1.15, 0.40), mats['glass_clear'])
-    bi.add_box((-16.15, -3.4, 1.28), (0.48, 1.06, 0.08), mats['wood_oak'])
-    # Back record/bottle shelves
+    # Pastry glass case moved slightly north of Nora so she reads clearly from doorway!
+    bi.add_box((-16.15, -3.1, 1.44), (0.54, 1.15, 0.40), mats['glass_clear'])
+    bi.add_box((-16.15, -3.1, 1.28), (0.48, 1.06, 0.08), mats['wood_oak'])
+    # Back record/bottle shelves + subtle walnut back paneling
+    bi.add_box((-19.98, -5.0, 1.95), (0.06, 8.2, 2.2), mats['wood_walnut'])
     for sz in (1.75, 2.35, 2.95):
-        bi.add_box((-19.75, -5.0, sz), (0.45, 7.6, 0.07), mats['wood_oak'])
+        bi.add_box((-19.72, -5.0, sz), (0.45, 7.6, 0.07), mats['wood_oak'])
     # Cozy timber booths & round tables along rainy window!
     for ty in (-9.6, -2.6, 0.0):
         bi.add_cylinder((-11.6, ty, 0.18), (-11.6, ty, 0.90), 0.08, 0.06, 8, mats['metal_dark'])
@@ -518,36 +539,68 @@ def build_all():
     # Heavy-duty workbench + glowing amber lamp + diagnostic monitor + cargo crate racks!
     bi.add_box((20.4, -24.5, 0.68), (1.45, 7.6, 0.98), mats['metal_dark'], bevel=0.02)
     bi.add_box((20.4, -24.5, 1.20), (1.58, 7.8, 0.08), mats['wood_oak'])
-    # Tool pegboard + spare relay turbine rack
+    # Tool pegboard + spare relay turbine rack (solid dark steel framing)
     bi.add_box((22.42, -24.5, 2.35), (0.12, 6.8, 1.85), mats['trim_dark'])
-    bi.add_box((20.4, -22.2, 1.56), (0.58, 0.78, 0.56), mats['neon_cyan']) # diagnostic screen glow!
     # Industrial overhead cage pendants
     for lx, ly in [(13.5, -24.5), (18.2, -24.5), (16.0, -20.5)]:
         bi.add_cylinder((lx, ly, 3.55), (lx, ly, 4.50), 0.025, 0.025, 6, mats['metal_dark'])
         bi.add_cylinder((lx, ly, 3.35), (lx, ly, 3.60), 0.34, 0.18, 8, mats['safety_yellow'])
         bi.add_sphere((lx, ly, 3.25), 0.16, mats['lamp_glow'])
-    # Stacked cargo delivery crates ready for courier missions!
-    for cx, cy, cz, m in [(17.4, -29.2, 0.62, mats['crate_amber']), (17.4, -29.2, 1.38, mats['crate_green']),
-                          (18.6, -29.2, 0.62, mats['crate_green']), (15.2, -19.2, 0.62, mats['crate_amber'])]:
-        bi.add_box((cx, cy, cz), (0.95, 0.95, 0.76), m, bevel=0.03)
+    # Note: crude solid pastel crates replaced in Three.js with CC0 Poly Haven wooden crates & cardboard boxes!
+    # Exterior brick/dark wainscot pilasters flanking Repair Bay North/South walls
+    for py_wall in (rp_y0 - 0.06, rp_y1 + 0.06):
+        bi.add_box((rp_cx, py_wall, 0.55), (rp_x1 - rp_x0, 0.18, 0.90), mats['concrete_base'])
+        for px in (9.2, 13.8, 18.2, 22.4):
+            bi.add_box((px, py_wall, 2.4), (0.38, 0.24, 4.6), mats['trim_dark'])
     meta['shops']['repair'] = {'name': '余烬工坊 · Tide Repair Bay', 'pos': dl.b2t(18.0, -24.5, 1.2), 'npcPos': dl.b2t(18.2, -24.5, 0.18), 'items': [{'name': '检查街区维修单', 'price': 0}, {'name': '补充防水润滑油', 'price': 12}]}
     meta['signs'].append({'id': 'repair_sign', 'label': '余烬工坊', 'sub': 'CITY REPAIR & COURIER', 'pos': dl.b2t(7.55, -24.5, 4.35), 'rotY': -math.pi * 0.5, 'size': [4.6, 1.15], 'color': '#6ee2da', 'bg': '#15202e'})
 
-    # --- C. 星潮24H便利店 / STARTIDE MART (under W2: X:-18.8..-8.8, Blender Y:-41..-27 -> Three Z:+27..+41) ---
+    # --- C. 星潮24H便利店 / STARTIDE MART (RICH STOCKED INTERIOR + CLADDED EXTERIOR — ZERO blank cream walls!) ---
     cm_cx, cm_cy = -13.8, -34.0
-    bi.add_box((cm_cx, cm_cy, 0.14), (10.0, 14.0, 0.12), mats['plaza_stone'])
-    bi.add_box((cm_cx, cm_cy, 4.58), (10.0, 14.0, 0.18), mats['plaster_warm'])
-    bi.add_box((-18.6, cm_cy, 2.4), (0.36, 14.0, 4.5), mats['plaster_warm'])
-    bi.add_box((cm_cx, -40.8, 2.4), (10.0, 0.36, 4.5), mats['plaster_warm'])
-    bi.add_box((cm_cx, -27.2, 2.4), (10.0, 0.36, 4.5), mats['plaster_warm'])
-    # Glowing interior chiller cabinets & snack aisles visible through wide glass front!
-    bi.add_box((-17.6, -34.0, 1.55), (0.75, 10.2, 2.45), mats['win_cool'])
-    for ay in (-36.5, -31.5):
-        bi.add_box((-12.6, ay, 0.98), (3.6, 0.65, 1.55), mats['plaza_stone'])
-    bi.add_box((-8.92, -34.0, 2.25), (0.10, 13.4, 3.85), mats['glass_clear'])
+    bi.add_box((cm_cx, cm_cy, 0.14), (10.0, 14.0, 0.12), mats['tile_garage'])
+    bi.add_box((cm_cx, cm_cy, 4.58), (10.0, 14.0, 0.18), mats['trim_dark'])
+    # Exterior brick/dark concrete cladding + pilasters + dark stone plinth (South, North, West!)
+    bi.add_box((-18.6, cm_cy, 2.4), (0.36, 14.0, 4.5), mats['tenement'])
+    bi.add_box((cm_cx, -40.8, 2.4), (10.0, 0.36, 4.5), mats['tenement'])
+    bi.add_box((cm_cx, -27.2, 2.4), (10.0, 0.36, 4.5), mats['tenement'])
+    bi.add_box((cm_cx, -40.98, 0.55), (10.2, 0.16, 0.92), mats['concrete_base'])
+    bi.add_box((cm_cx, -27.02, 0.55), (10.2, 0.16, 0.92), mats['concrete_base'])
+    bi.add_box((-18.82, cm_cy, 0.55), (0.16, 14.2, 0.92), mats['concrete_base'])
+    for px in (-18.6, -15.4, -12.2, -9.0):
+        bi.add_box((px, -40.98, 2.4), (0.38, 0.22, 4.6), mats['trim_dark'])
+        bi.add_box((px, -27.02, 2.4), (0.38, 0.22, 4.6), mats['trim_dark'])
+    for py in (-40.6, -36.2, -31.8, -27.4):
+        bi.add_box((-18.82, py, 2.4), (0.22, 0.38, 4.6), mats['trim_dark'])
+    # Glowing interior overhead LED ceiling strips!
+    for lx in (-16.2, -13.4, -10.8):
+        bi.add_box((lx, cm_cy, 4.44), (0.22, 11.4, 0.06), mats['win_soft'])
+    # Rear cold-drink glass chiller cabinet bank with dark mullions (detailed drink graphic overlaid in Three.js!)
+    bi.add_box((-17.85, -34.0, 1.55), (0.72, 11.6, 2.55), mats['metal_dark'])
+    for cy_d in (-38.0, -35.4, -32.6, -30.0):
+        bi.add_box((-17.46, cy_d, 1.52), (0.06, 2.32, 2.15), mats['win_cool'])
+    # 3 Stocked Snack Gondola Aisles with multi-tier colorful stylized product rows!
+    prod_mats = [mats['awning_amber'], mats['awning_terracotta'], mats['awning_teal'], mats['fabric_cream'], mats['crate_green']]
+    for ay in (-37.6, -34.0, -30.4):
+        bi.add_box((-13.4, ay, 0.92), (3.8, 0.62, 1.48), mats['ac_grey'])
+        for sh_z in (0.48, 0.88, 1.28, 1.66):
+            bi.add_box((-13.4, ay, sh_z), (3.9, 0.72, 0.05), mats['trim_dark'])
+            for pi in range(6):
+                pm = prod_mats[(pi + int(abs(ay)) + int(sh_z * 10)) % len(prod_mats)]
+                bi.add_box((-14.9 + pi * 0.60, ay + 0.24, sh_z + 0.14), (0.36, 0.18, 0.22), pm)
+                bi.add_box((-14.9 + pi * 0.60, ay - 0.24, sh_z + 0.14), (0.36, 0.18, 0.22), pm)
+    # Checkout counter near front entrance + warm register glow
+    bi.add_box((-10.5, -38.8, 0.66), (1.0, 3.2, 1.02), mats['wood_oak'])
+    bi.add_box((-10.5, -38.8, 1.18), (1.08, 3.3, 0.07), mats['trim_dark'])
+    bi.add_box((-10.4, -38.0, 1.40), (0.38, 0.42, 0.34), mats['metal_dark'])
+    # Wide clean glazed storefront with dark architectural mullions & framed doorway!
+    for my in (-40.6, -37.2, -33.8, -30.4, -27.4):
+        bi.add_box((-8.92, my, 2.25), (0.18, 0.16, 4.10), mats['trim_dark'])
+    bi.add_box((-8.92, -34.0, 0.38), (0.24, 13.6, 0.44), mats['concrete_base'])
+    bi.add_box((-8.92, -34.0, 2.38), (0.06, 13.2, 3.60), mats['glass_clear'])
     bi.add_box((-8.92, -34.0, 4.25), (0.32, 13.8, 0.34), mats['trim_dark'])
-    # Striped convenience awning
+    # Corrugated convenience awning with subtle under-canopy warm glow strip
     bi.add_box((-7.75, -34.0, 3.48), (2.3, 13.8, 0.14), mats['awning_amber'], rot_euler=(0, 0.18, 0))
+    bi.add_box((-8.10, -34.0, 3.26), (0.18, 12.6, 0.06), mats['win_soft'])
     meta['signs'].append({'id': 'mart_sign', 'label': '星潮便利 24H', 'sub': 'STARTIDE MART', 'pos': dl.b2t(-7.4, -34.0, 4.10), 'rotY': math.pi * 0.5, 'size': [5.2, 1.1], 'color': '#ffcb7a', 'bg': '#152532'})
 
     # =========================================================================
@@ -572,12 +625,9 @@ def build_all():
     for ly_off, lm in [(-2.35, mats['lantern_red']), (-1.1, mats['lantern_amber']), (1.1, mats['lantern_amber']), (2.35, mats['lantern_red'])]:
         dl.add_lantern(bp, rs_x + 1.18, rs_y + ly_off, 2.38, 0.22, 0.50, lm, mats['metal_dark'])
         meta['lanternPositions'].append(dl.b2t(rs_x + 1.18, rs_y + ly_off, 2.38))
-    # Stainless steaming broth kettles, ceramic ramen bowls & chopsticks!
+    # Steam vent anchors (detailed flanged broth cauldrons & full ramen bowls built in Three.js!)
     for ky in (rs_y - 1.25, rs_y - 0.45):
-        bp.add_cylinder((rs_x - 0.35, ky, 1.30), (rs_x - 0.35, ky, 1.66), 0.28, 0.28, 12, mats['ac_grey'])
-        meta['steamVents'].append(dl.b2t(rs_x - 0.35, ky, 1.68))
-    for by_off in (-1.5, -0.2, 0.9, 1.85):
-        bp.add_cylinder((rs_x + 0.46, rs_y + by_off, 1.32), (rs_x + 0.46, rs_y + by_off, 1.44), 0.08, 0.13, 12, mats['fabric_cream'])
+        meta['steamVents'].append(dl.b2t(rs_x - 0.35, ky, 1.72))
     # 4 Wooden counter stools along East street-facing counter edge!
     stool_ys = [-17.9, -16.8, -15.6, -14.5]
     for idx, sy in enumerate(stool_ys):
@@ -600,31 +650,24 @@ def build_all():
     bp.add_box((bs_x + 0.94, bs_y - 2.22, 1.65), (0.14, 0.82, 1.45), mats['win_cool'])
     meta['seats'].append({'id': 'bus_bench', 'label': '公交站座椅', 'pos': dl.b2t(bs_x + 0.38, bs_y, 0.64), 'eye': dl.b2t(bs_x + 0.38, bs_y, 1.24), 'look': dl.b2t(-4.0, bs_y + 4.0, 2.0)})
 
-    # --- C. Vending Machines, Crates, Bicycles, Bollards, Parked Cars ---
-    vending_locs = [(-8.1, -30.5, math.pi * 0.5, mats['win_cool']), (-8.1, -28.9, math.pi * 0.5, mats['win_warm']),
-                    (9.5, -1.0, -math.pi * 0.5, mats['win_cool']), (-21.8, -10.5, math.pi * 0.5, mats['win_warm'])]
-    for vx, vy, vyaw, vglow in vending_locs:
-        m = Matrix.Translation(Vector((vx, vy, 1.08))) @ Euler((0, 0, vyaw), 'XYZ').to_matrix().to_4x4()
-        bm_b = bp.get(mats['car_cream'], False)
-        bmesh.ops.create_cube(bm_b, size=1.0, matrix=m @ Matrix.Diagonal((1.05, 0.78, 1.88, 1.0)))
-        bm_g = bp.get(vglow, False)
-        bmesh.ops.create_cube(bm_g, size=1.0, matrix=m @ Matrix.Translation(Vector((0, 0.38, 0.25))) @ Matrix.Diagonal((0.88, 0.08, 1.02, 1.0)))
-
-    # Stacked green/amber milk crates & delivery boxes (Ref 1 Stray living-detail clusters!)
-    crate_clusters = [
-        (-8.1, -39.2), (-8.1, -38.3), (-7.9, -20.5), (-21.2, -31.0), (-21.2, -29.8),
-        (-21.2, -4.0), (9.5, -28.8), (11.2, -40.2), (-28.0, -18.5), (-28.0, -6.5),
-    ]
-    for ci, (cx, cy) in enumerate(crate_clusters):
-        for stack in range(1 + (ci % 3)):
-            cm = mats['crate_green'] if (ci + stack) % 2 == 0 else mats['crate_amber']
-            bp.add_box((cx + (rng.random() - 0.5) * 0.08, cy + (rng.random() - 0.5) * 0.08, 0.34 + stack * 0.38),
-                       (0.58, 0.44, 0.36), cm, rot_euler=(0, 0, (rng.random() - 0.5) * 0.25), bevel=0.02)
+    # --- C. Vending Machines & Crates now built with high-craft sculpted 3D meshes + Poly Haven CC0 props in Three.js! ---
+    # (Eliminates old Z-fighting glowing boxes and bland pastel crate cubes!)
 
     # Commuter Bicycles resting near StarTide Mart, Ember Cafe & Alley
     dl.add_bicycle(bp, -7.2, -36.8, 0.16, 0.12, mats['awning_teal'], mats['metal_dark'])
     dl.add_bicycle(bp, -7.3, -12.4, 0.16, -0.18, mats['awning_terracotta'], mats['metal_dark'])
     dl.add_bicycle(bp, -21.8, -16.5, 0.16, 0.25, mats['brass'], mats['metal_dark'])
+
+    # Wall bracket mounting arms attaching projecting neon signs solidly to buildings (NEVER piercing sign faces!)
+    for sx_b, sy_b, sz_b, arm_dx in [
+        (-8.8, -45.5, 10.6, -0.45), (-8.8, -45.5, 6.6, -0.45),
+        (8.8, -10.5, 11.2, 0.45), (8.8, -10.5, 7.2, 0.45),
+        (-28.8, -8.0, 7.6, -1.2), (-28.8, -8.0, 4.8, -1.2),
+    ]:
+        bp.add_cylinder((sx_b, sy_b, sz_b), (sx_b + arm_dx, sy_b, sz_b), 0.045, 0.045, 6, mats['metal_dark'])
+    # Clean side bracket connecting 汐影巷 vertical sign flush to StarTide Mart NW corner BELOW balcony overhang!
+    bp.add_cylinder((-21.75, -26.8, 5.4), (-20.4, -26.8, 5.4), 0.045, 0.045, 6, mats['metal_dark'])
+    bp.add_cylinder((-21.75, -26.8, 3.8), (-20.4, -26.8, 3.8), 0.045, 0.045, 6, mats['metal_dark'])
 
     # Curb Bollards along pedestrian crosswalk edges
     for bx in (-3.95, 3.95):
@@ -641,9 +684,13 @@ def build_all():
         meta['streetLamps'].append(dl.b2t(-3.2, ly, 5.55))
         meta['streetLamps'].append(dl.b2t(3.2, ly, 5.55))
 
-    # --- E. Overhead Catenary Cables & Warm Lantern Festoons (Main St & West Neon Alley!) ---
-    for fy in (-42.0, -26.0, -6.0, 8.0):
+    # --- E. Overhead Catenary Cables & Warm Lantern Festoons (Main St, West Neon Alley & East Quiet Lane!) ---
+    for fy in (-52.0, -42.0, -32.0, -26.0, -14.0, -6.0, 8.0, 18.0):
         bp.add_cable((-8.6, fy, 6.2), (8.6, fy + 1.0, 6.2), 0.65, 0.018, mats['metal_dark'])
+        if fy in (-52.0, -32.0, -14.0, 18.0):
+            # High extra Stray-style silhouette power lines framing sky!
+            bp.add_cable((-8.6, fy + 1.4, 8.8), (8.6, fy - 0.8, 9.2), 0.85, 0.014, mats['metal_dark'])
+            continue
         for k in range(1, 6):
             t = k / 6.0
             lx = -8.6 + 17.2 * t
@@ -652,6 +699,18 @@ def build_all():
             lm = mats['lantern_amber'] if k % 2 == 1 else mats['lantern_red']
             dl.add_lantern(bp, lx, ly, lz, 0.19, 0.42, lm, mats['metal_dark'])
             if k in (2, 4):
+                meta['lanternPositions'].append(dl.b2t(lx, ly, lz))
+
+    # East Quiet Lane ("听雨窄巷") Warm Catenary Lanterns & Power Cables!
+    for ex_a in (13.0, 21.0, 29.0, 37.0):
+        bp.add_cable((ex_a, -33.5, 5.2), (ex_a + 1.8, -47.5, 5.4), 0.68, 0.016, mats['metal_dark'])
+        for k in range(1, 4):
+            t = k / 4.0
+            lx = ex_a + 1.8 * t
+            ly = -33.5 - 14.0 * t
+            lz = 5.2 - 0.68 * 4.0 * t * (1.0 - t) - 0.36
+            dl.add_lantern(bp, lx, ly, lz, 0.19, 0.40, mats['lantern_amber'] if k % 2 == 1 else mats['lantern_red'], mats['metal_dark'])
+            if k == 2:
                 meta['lanternPositions'].append(dl.b2t(lx, ly, lz))
 
     # Stray-inspired Dense West Neon Alley Lanterns & Crisscross Wires!
@@ -673,11 +732,25 @@ def build_all():
         {'id': 'sign_rain', 'label': '听雨茶社', 'sub': 'RAIN TEA', 'pos': dl.b2t(8.0, -10.5, 9.2), 'rotY': -math.pi * 0.5, 'size': [1.5, 4.8], 'color': '#74e0da', 'bg': '#12202c', 'vertical': True},
         {'id': 'sign_book', 'label': '旧书店', 'sub': 'BOOKS', 'pos': dl.b2t(-7.8, 12.0, 10.2), 'rotY': 0.0, 'size': [1.5, 4.6], 'color': '#f0869e', 'bg': '#1f1628', 'vertical': True},
         {'id': 'sign_inn', 'label': '夜航旅馆', 'sub': 'INN', 'pos': dl.b2t(8.0, -49.5, 11.4), 'rotY': 0.0, 'size': [1.6, 5.4], 'color': '#ffca78', 'bg': '#181e30', 'vertical': True},
-        {'id': 'sign_alley1', 'label': '汐影巷', 'sub': 'ALLEY', 'pos': dl.b2t(-20.8, -22.5, 5.0), 'rotY': math.pi * 0.5, 'size': [1.2, 3.8], 'color': '#f28ca0', 'bg': '#1e162a', 'vertical': True},
+        {'id': 'sign_alley1', 'label': '汐影巷', 'sub': 'ALLEY', 'pos': dl.b2t(-22.4, -26.8, 4.6), 'rotY': math.pi, 'size': [1.2, 3.8], 'color': '#f28ca0', 'bg': '#1e162a', 'vertical': True},
         {'id': 'sign_alley2', 'label': '酒场', 'sub': 'BAR', 'pos': dl.b2t(-28.8, -8.0, 6.2), 'rotY': math.pi * 0.5, 'size': [1.3, 3.8], 'color': '#67dfd8', 'bg': '#12222c', 'vertical': True},
         {'id': 'sign_skywalk', 'label': '观景天桥', 'sub': 'SKYWALK ↑', 'pos': dl.b2t(17.8, -9.2, 3.8), 'rotY': 0.0, 'size': [3.4, 0.95], 'color': '#6ce3dc', 'bg': '#111d2c'},
+        # Layered Stray-style vertical & horizontal blade signs adding lush canyon depth!
+        {'id': 'sign_vinyl', 'label': '唱片', 'sub': 'VINYL', 'pos': dl.b2t(-8.0, -10.2, 7.6), 'rotY': math.pi * 0.5, 'size': [1.25, 3.6], 'color': '#f0869e', 'bg': '#221426', 'vertical': True},
+        {'id': 'sign_bakery', 'label': '麦浪烘培', 'sub': 'BAKERY', 'pos': dl.b2t(-8.0, -56.0, 7.8), 'rotY': math.pi * 0.5, 'size': [1.35, 4.0], 'color': '#ffd08e', 'bg': '#261a14', 'vertical': True},
+        {'id': 'sign_pharmacy', 'label': '潮汐药局', 'sub': 'PHARMACY', 'pos': dl.b2t(8.0, -29.0, 8.2), 'rotY': -math.pi * 0.5, 'size': [1.3, 4.2], 'color': '#68e2d8', 'bg': '#10242a', 'vertical': True},
+        {'id': 'sign_east_lane', 'label': '听雨巷', 'sub': 'RAIN LANE', 'pos': dl.b2t(10.6, -42.0, 5.8), 'rotY': math.pi * 0.5, 'size': [1.15, 3.4], 'color': '#ffcb74', 'bg': '#1c1824', 'vertical': True},
+        {'id': 'sign_alley3', 'label': '深夜食堂', 'sub': 'DINER', 'pos': dl.b2t(-28.8, -32.0, 6.4), 'rotY': math.pi * 0.5, 'size': [1.25, 4.0], 'color': '#ff9a72', 'bg': '#261616', 'vertical': True},
+        {'id': 'sign_alley4', 'label': '花影', 'sub': 'FLOWERS', 'pos': dl.b2t(-22.2, 6.0, 6.6), 'rotY': math.pi * 0.5, 'size': [1.15, 3.4], 'color': '#9ae4b8', 'bg': '#142420', 'vertical': True},
     ]
     meta['signs'].extend(alley_signs)
+
+    # Cathedral Boulevard flanking lamps & birch tree planters lining Z:-58..-118
+    for cy_blv in (66.0, 82.0, 98.0, 114.0):
+        for sx_b in (-19.2, 19.2):
+            dl.add_street_lamp(bp, sx_b, cy_blv, 0.16, 1.0 if sx_b < 0 else -1.0, mats['metal_dark'], mats['brass'], mats['lamp_glow'])
+            bp.add_box((sx_b + (2.0 if sx_b < 0 else -2.0), cy_blv, 0.42), (2.0, 2.0, 0.54), mats['trim_stone'], bevel=0.03)
+            meta['trees'].append(dl.b2t(sx_b + (2.0 if sx_b < 0 else -2.0), cy_blv, 0.69))
 
     # =========================================================================
     # 5. SCULPTED BACKGROUND CITY SKYLINE (No dumb plain boxes — stepped crowns!)

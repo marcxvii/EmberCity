@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import type { NamedNPCId } from './districtConstants';
+import { buildRainUmbrella } from './districtProps';
 
 export type DistrictNPCAnim = 'Idle' | 'Walk' | 'Sit' | 'Talk' | 'Pray' | 'Interact';
 
@@ -31,31 +32,11 @@ interface ActiveNPC {
   targetYaw: number;
   baseY: number;
   frameSkipCounter: number;
+  umbrella?: THREE.Group;
+  handBone?: THREE.Object3D;
 }
 
-function makeUmbrella(colorHex: number): THREE.Group {
-  const g = new THREE.Group();
-  const shaft = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.015, 0.015, 1.05, 6),
-    new THREE.MeshStandardNodeMaterial({ color: 0x202632, roughness: 0.5, metalness: 0.6 }),
-  );
-  shaft.position.y = 0.52;
-  const canopy = new THREE.Mesh(
-    new THREE.ConeGeometry(0.62, 0.24, 10, 1, true),
-    new THREE.MeshPhysicalNodeMaterial({
-      color: colorHex,
-      roughness: 0.22,
-      transparent: true,
-      opacity: 0.72,
-      side: THREE.DoubleSide,
-    }),
-  );
-  canopy.position.y = 1.02;
-  g.add(shaft, canopy);
-  g.position.set(0.24, 0.96, 0.16);
-  g.rotation.z = -0.14;
-  return g;
-}
+// Umbrella helper moved to districtProps.ts (cleanly shoulder-held, zero pole clipping!)
 
 /**
  * Living urban ecology manager for 24 stylized animated NPCs across Tide District:
@@ -100,12 +81,15 @@ export class DistrictNPCManager {
       { id: 'barista_nora', namedId: 'barista_nora', label: '林诺', model: 'visitor_woman_b.glb', role: 'named', pos: [-17.6, 0.18, 5.0], rotY: Math.PI * 0.5, coatTint: 0xc29e88 },
       { id: 'mechanic_kai', namedId: 'mechanic_kai', label: '陆凯', model: 'visitor_man_b.glb', role: 'named', pos: [18.4, 0.18, 24.5], rotY: -Math.PI * 0.5, coatTint: 0x7ca2a6 },
 
-      // === SEATED CUSTOMERS (Leaving stools #1,#3 & cafe window seat free for player!) ===
+      // === SEATED CUSTOMERS (Verified rigs + EXACT facing toward counter / round tables!) ===
+      // Note: Blender table ty=-9.6 -> Three Z=+9.6. Chairs at Z=8.72 (North, face +Z -> rotY=0) & Z=10.48 (South, face -Z -> rotY=PI)!
+      // Table at Z=+2.6: North chair at Z=1.72 (face +Z -> rotY=0)!
+      // visitor_woman_c avoided for Sit (rotated hips bone bug in retarget!).
       { id: 'ramen_cust_0', label: '面摊食客', model: 'visitor_man_a.glb', role: 'seated', pos: [-6.94, 0.22, 17.9], rotY: -Math.PI * 0.5, coatTint: 0x62738c },
       { id: 'ramen_cust_1', label: '面摊食客', model: 'caretaker.glb', role: 'seated', pos: [-6.94, 0.22, 15.6], rotY: -Math.PI * 0.5, coatTint: 0x9c6a62 },
-      { id: 'cafe_cust_0', label: '咖啡馆顾客', model: 'visitor_woman_c.glb', role: 'seated', pos: [-11.6, 0.20, 8.72], rotY: Math.PI, coatTint: 0x56647a },
-      { id: 'cafe_cust_1', label: '咖啡馆顾客', model: 'visitor_man_a.glb', role: 'seated', pos: [-11.6, 0.20, 10.48], rotY: 0.0, coatTint: 0x7c7064 },
-      { id: 'cafe_cust_2', label: '咖啡馆顾客', model: 'sister_serene.glb', role: 'seated', pos: [-11.6, 0.20, 1.72], rotY: Math.PI, coatTint: 0x4b6a7a },
+      { id: 'cafe_cust_0', label: '咖啡馆顾客', model: 'caretaker.glb', role: 'seated', pos: [-11.6, 0.14, 8.70], rotY: 0.0, coatTint: 0x4b5c76 },
+      { id: 'cafe_cust_1', label: '咖啡馆顾客', model: 'visitor_man_a.glb', role: 'seated', pos: [-11.6, 0.14, 10.50], rotY: Math.PI, coatTint: 0x7c7064 },
+      { id: 'cafe_cust_2', label: '咖啡馆顾客', model: 'sister_serene.glb', role: 'seated', pos: [-11.6, 0.16, 1.70], rotY: 0.0, coatTint: 0x4b6a7a },
 
       // === WORKSHOP APPRENTICE & POCKET PLAZA (cleanly clear of water trough!) ===
       { id: 'repair_helper', label: '工坊学徒', model: 'visitor_man_a.glb', role: 'worker', pos: [16.8, 0.18, 21.0], rotY: 0.6, coatTint: 0x86927c },
@@ -140,8 +124,8 @@ export class DistrictNPCManager {
       },
       {
         id: 'walk_alley_0', label: '小巷行人', model: 'visitor_man_b.glb', role: 'walker', umbrella: true,
-        pos: [-25.0, 0.16, 36.0], rotY: Math.PI, speed: 0.98, coatTint: 0x826258,
-        waypoints: [[-25.0, 0.16, 36.0], [-25.2, 0.16, 14.0], [-24.6, 0.16, -12.0], [-25.4, 0.16, 22.0]],
+        pos: [-25.0, 0.16, 28.5], rotY: Math.PI, speed: 0.98, coatTint: 0x826258,
+        waypoints: [[-25.0, 0.16, 28.5], [-25.2, 0.16, 12.0], [-24.6, 0.16, -12.0], [-25.4, 0.16, 22.0]],
       },
       // === SUNKEN PLAZA & CATHEDRAL VISITORS ===
       {
@@ -196,11 +180,19 @@ export class DistrictNPCManager {
 
       const wrapper = new THREE.Group();
       wrapper.add(cloned);
-      if (def.umbrella) {
-        wrapper.add(makeUmbrella(idx % 2 === 0 ? 0x5c8fa8 : 0xbd6e76));
-      }
       wrapper.position.set(...def.pos);
       wrapper.rotation.y = def.rotY;
+
+      let umbrellaObj: THREE.Group | undefined;
+      let handBone: THREE.Object3D | undefined;
+      if (def.umbrella) {
+        cloned.traverse((obj) => {
+          if (obj.name === 'Hand.R' || obj.name === 'HandR') handBone = obj;
+        });
+        umbrellaObj = buildRainUmbrella(idx % 2 === 0 ? 0x5a8ca6 : 0xb86d78);
+        umbrellaObj.rotation.set(0.06, 0, -0.05);
+        this.group.add(umbrellaObj);
+      }
 
       const mixer = new THREE.AnimationMixer(cloned);
       const actions: Partial<Record<DistrictNPCAnim, THREE.AnimationAction>> = {};
@@ -235,6 +227,8 @@ export class DistrictNPCManager {
         targetYaw: def.rotY,
         baseY: def.pos[1],
         frameSkipCounter: idx % 4,
+        umbrella: umbrellaObj,
+        handBone,
       });
     });
   }
@@ -260,6 +254,8 @@ export class DistrictNPCManager {
     }
     return best;
   }
+
+  private tmpHandPos = new THREE.Vector3();
 
   update(dt: number, playerPos: THREE.Vector3, talkingId: NamedNPCId | null): void {
     for (const n of this.npcs) {
@@ -289,10 +285,11 @@ export class DistrictNPCManager {
           this.switchState(n, n.def.namedId === 'master_lin' ? 'Interact' : 'Idle', 0.5);
         }
       } else if (n.def.role === 'worker') {
+        // Keep repair apprentice standing naturally (AVOID 'Pray' which triggers kneeling pose!)
         n.moodTimer -= dt;
         if (n.moodTimer <= 0) {
-          this.switchState(n, n.state === 'Interact' ? 'Pray' : 'Interact', 0.5);
-          n.moodTimer = 4.5 + Math.random() * 3.0;
+          this.switchState(n, n.state === 'Interact' ? 'Idle' : 'Interact', 0.5);
+          n.moodTimer = 4.2 + Math.random() * 2.8;
         }
       } else if (n.def.role === 'talk') {
         n.moodTimer -= dt;
@@ -342,6 +339,17 @@ export class DistrictNPCManager {
           n.root.position.y = wp[1];
           n.targetYaw = Math.atan2(dirX, dirZ);
           this.switchState(n, 'Walk', 0.4);
+        }
+      }
+
+      // Track Hand.R world position cleanly while keeping umbrella upright (ZERO floating gap!)
+      if (n.umbrella) {
+        if (n.handBone) {
+          n.handBone.getWorldPosition(this.tmpHandPos);
+          // Lift canopy gently above head height regardless of swinging wrist arc
+          n.umbrella.position.set(this.tmpHandPos.x, Math.max(n.root.position.y + 1.06, this.tmpHandPos.y + 0.08), this.tmpHandPos.z);
+        } else {
+          n.umbrella.position.set(n.root.position.x, n.root.position.y + 1.12, n.root.position.z);
         }
       }
     }

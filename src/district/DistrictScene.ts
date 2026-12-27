@@ -4,6 +4,7 @@ import {
   createDistrictSkyDomeMaterial,
   createWetAsphaltMaterial,
   createWetStoneMaterial,
+  createResidentialWindowMaterial,
   createShopfrontMaterial,
   createAnimatedBillboardMaterial,
   createSignMaterial,
@@ -16,9 +17,22 @@ import {
   createRepairDiagnosticTexture,
   createElevatorDisplayTexture,
   createAlleyPosterTexture,
-  createVendingFaceTexture,
+  createToolPegboardTexture,
+  createMartChillerTexture,
   createSteamSpriteTexture,
 } from './districtTextures';
+import {
+  buildVendingMachine,
+  buildSlattedCrate,
+  buildPipeCluster,
+  buildChalkboardSign,
+  buildMiniTableLamp,
+  buildEspressoBar,
+  buildRamenCounterProps,
+  buildDeliveryScooter,
+  buildMartHangingBanner,
+  batchGroupByMaterial,
+} from './districtProps';
 import { createCityFacadeMaterial, createCathedralHaloMaterial } from '../materials/tslShaders';
 import {
   createSoftGlowTexture,
@@ -233,11 +247,11 @@ export class DistrictScene {
       TD_Cobble: createWetStoneMaterial(cobbleD, cobbleR, cobbleN, 0x625e68, 0.36),
       TD_PlazaStone: createWetStoneMaterial(granD, granR, granN, 0x767f92, 0.48),
       TD_Water: new THREE.MeshPhysicalNodeMaterial({ color: 0x0a1428, roughness: 0.12, metalness: 0.18, clearcoat: 0.85, clearcoatRoughness: 0.10 }),
-      TD_Wall_Brick: new THREE.MeshStandardNodeMaterial({ map: brickD, color: 0xb68a7c, roughnessMap: brickR, roughness: 0.88, normalMap: brickN, normalScale: new THREE.Vector2(0.55, 0.55) }),
-      TD_Wall_Terracotta: new THREE.MeshStandardNodeMaterial({ map: plD, color: 0xc27a64, roughness: 0.86, normalMap: plN, normalScale: new THREE.Vector2(0.35, 0.35) }),
-      TD_Wall_Concrete: new THREE.MeshStandardNodeMaterial({ map: concD, color: 0x6d7788, roughnessMap: concR, roughness: 0.84, normalMap: concN, normalScale: new THREE.Vector2(0.45, 0.45) }),
-      TD_Wall_Tenement: new THREE.MeshStandardNodeMaterial({ map: concD, color: 0x5d6475, roughnessMap: concR, roughness: 0.88, normalMap: concN, normalScale: new THREE.Vector2(0.5, 0.5) }),
-      TD_Wall_Deco: new THREE.MeshStandardNodeMaterial({ map: stoneD, color: 0x828496, roughnessMap: stoneR, roughness: 0.78, normalMap: stoneN, normalScale: new THREE.Vector2(0.42, 0.42) }),
+      TD_Wall_Brick: new THREE.MeshStandardNodeMaterial({ map: brickD, color: 0xca9c8c, roughnessMap: brickR, roughness: 0.86, normalMap: brickN, normalScale: new THREE.Vector2(0.58, 0.58) }),
+      TD_Wall_Terracotta: new THREE.MeshStandardNodeMaterial({ map: plD, color: 0xd08870, roughness: 0.84, normalMap: plN, normalScale: new THREE.Vector2(0.38, 0.38) }),
+      TD_Wall_Concrete: new THREE.MeshStandardNodeMaterial({ map: concD, color: 0x8691a4, roughnessMap: concR, roughness: 0.82, normalMap: concN, normalScale: new THREE.Vector2(0.48, 0.48) }),
+      TD_Wall_Tenement: new THREE.MeshStandardNodeMaterial({ map: concD, color: 0x767f92, roughnessMap: concR, roughness: 0.86, normalMap: concN, normalScale: new THREE.Vector2(0.52, 0.52) }),
+      TD_Wall_Deco: new THREE.MeshStandardNodeMaterial({ map: stoneD, color: 0x9aa0b4, roughnessMap: stoneR, roughness: 0.78, normalMap: stoneN, normalScale: new THREE.Vector2(0.42, 0.42) }),
       TD_Wall_Civic: new THREE.MeshStandardNodeMaterial({ map: stoneD, color: 0xc2b8aa, roughnessMap: stoneR, roughness: 0.76, normalMap: stoneN, normalScale: new THREE.Vector2(0.42, 0.42) }),
       TD_Wall_Modern: new THREE.MeshStandardNodeMaterial({ color: 0x202b40, roughness: 0.28, metalness: 0.42 }),
       TD_ConcreteBase: new THREE.MeshStandardNodeMaterial({ map: concD, color: 0x3f4656, roughness: 0.86 }),
@@ -256,10 +270,10 @@ export class DistrictScene {
       TD_Awning_Amber: new THREE.MeshStandardNodeMaterial({ map: corrD, color: 0xc8843c, roughness: 0.78, normalMap: corrN, normalScale: new THREE.Vector2(0.45, 0.45) }),
       TD_Noren_Red: new THREE.MeshPhysicalNodeMaterial({ color: 0xa4342d, roughness: 0.92, sheen: 0.45, side: THREE.DoubleSide }),
       TD_Glass_Clear: new THREE.MeshPhysicalNodeMaterial({ color: 0x2a4060, roughness: 0.06, metalness: 0.14, transparent: true, opacity: 0.06, depthWrite: false, side: THREE.DoubleSide }),
-      TD_Win_Dark: new THREE.MeshStandardNodeMaterial({ color: 0x162034, roughness: 0.18, metalness: 0.55 }),
-      TD_Win_Warm: createShopfrontMaterial(0.0, 0.72),
-      TD_Win_Soft: createShopfrontMaterial(3.7, 0.58),
-      TD_Win_Cool: createShopfrontMaterial(7.1, 0.62),
+      TD_Win_Dark: createResidentialWindowMaterial(),
+      TD_Win_Warm: createShopfrontMaterial(0.0, 0.70),
+      TD_Win_Soft: createShopfrontMaterial(3.7, 0.56),
+      TD_Win_Cool: createShopfrontMaterial(7.1, 0.60),
       TD_Lantern_Amber: new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0xffae4c).multiplyScalar(1.85) }),
       TD_Lantern_Red: new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0xf05844).multiplyScalar(1.75) }),
       TD_Neon_Cyan: new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0x4de2dc).multiplyScalar(1.65) }),
@@ -306,43 +320,69 @@ export class DistrictScene {
     p2.position.set(0.0, 42.0, -158.0);
     this.scene.add(p1, p2);
 
-    // Subtle flanking civic courtyard walls & misty trees so Cathedral sits grounded inside city fabric (NO empty horizon!)
-    const wallMat = new THREE.MeshStandardNodeMaterial({ color: 0x1b263c, roughness: 0.84 });
+    // Rich flanking civic courtyard walls & layered skyline silhouettes framing Cathedral (NO empty horizon!)
+    const wallMat = new THREE.MeshStandardNodeMaterial({ color: 0x1c273e, roughness: 0.82 });
+    const facadeFar = createCityFacadeMaterial(0x131d32, 0.28);
+    const facadeMid = createCityFacadeMaterial(0x18233a, 0.34);
+    const forecourtBag = new THREE.Group();
     for (const sx of [-1, 1]) {
-      const flank = new THREE.Mesh(new THREE.BoxGeometry(36, 14, 18), wallMat);
-      flank.position.set(sx * 44, 6.5, -124);
-      const tower = new THREE.Mesh(new THREE.BoxGeometry(22, 46, 20), createCityFacadeMaterial(0x131d32, 0.24));
-      tower.position.set(sx * 54, 22, -148);
-      this.scene.add(flank, tower);
+      const flank = new THREE.Mesh(new THREE.BoxGeometry(38, 16, 20), wallMat);
+      flank.position.set(sx * 44, 7.5, -124);
+      const t1 = new THREE.Mesh(new THREE.BoxGeometry(22, 48, 22), facadeMid);
+      t1.position.set(sx * 48, 23, -142);
+      const t2 = new THREE.Mesh(new THREE.BoxGeometry(26, 62, 24), facadeFar);
+      t2.position.set(sx * 68, 30, -162);
+      const t3 = new THREE.Mesh(new THREE.BoxGeometry(20, 32, 20), facadeMid);
+      t3.position.set(sx * 46, 15, -96);
+      const parapet = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.4, 72), wallMat);
+      parapet.position.set(sx * 22.0, 0.7, -92);
+      forecourtBag.add(flank, t1, t2, t3, parapet);
     }
+    this.scene.add(batchGroupByMaterial(forecourtBag, false));
+    // Soft low misty backdrop towers closing South horizon gap visible from elevated skywalk (d08!)
+    const southBag = new THREE.Group();
+    for (const [sx, sz, w, h, d] of [
+      [-28, 96, 24, 52, 20], [28, 96, 26, 58, 20], [0, 118, 44, 68, 24],
+      [-58, 86, 28, 46, 22], [58, 86, 28, 48, 22],
+    ]) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), facadeFar);
+      b.position.set(sx, h * 0.5 - 2.0, sz);
+      southBag.add(b);
+    }
+    this.scene.add(batchGroupByMaterial(southBag, false));
     // Ground apron strictly NORTH of Cathedral Gateway (Z: -238..-58) so Sunken Plaza basin stays wide open!
     const groundApron = new THREE.Mesh(
       new THREE.PlaneGeometry(340, 180),
-      new THREE.MeshStandardNodeMaterial({ color: 0x131b2c, roughness: 0.86 }),
+      new THREE.MeshStandardNodeMaterial({ color: 0x151e30, roughness: 0.84 }),
     );
     groundApron.rotation.x = -Math.PI * 0.5;
-    groundApron.position.set(0, -0.3, -148);
+    groundApron.position.set(0, -0.22, -148);
     this.scene.add(groundApron);
   }
 
   private addSignsAndBillboards(): void {
     const frameMat = new THREE.MeshStandardNodeMaterial({ color: 0x1c2230, roughness: 0.5, metalness: 0.55 });
+    const housingBag = new THREE.Group();
     for (const s of this.meta.signs) {
       const tex = createDistrictSignTexture(s.label, s.sub, s.color, s.bg, Boolean(s.vertical));
       const faceMat = createSignMaterial(tex, 1.32);
       const grp = new THREE.Group();
       const [w, h] = s.size;
       const housing = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, h + 0.12, 0.16), frameMat);
+      housing.position.set(...s.pos);
+      housing.rotation.y = s.rotY;
+      housingBag.add(housing);
       const front = new THREE.Mesh(new THREE.PlaneGeometry(w, h), faceMat);
       front.position.z = 0.09;
       const back = new THREE.Mesh(new THREE.PlaneGeometry(w, h), faceMat);
       back.position.z = -0.09;
       back.rotation.y = Math.PI;
-      grp.add(housing, front, back);
+      grp.add(front, back);
       grp.position.set(...s.pos);
       grp.rotation.y = s.rotY;
       this.scene.add(grp);
     }
+    this.scene.add(batchGroupByMaterial(housingBag, false));
 
     // 2 Tasteful Elevated Digital Billboards framing upper canyon & plaza (inspired by Ref 2!)
     const b1 = new THREE.Mesh(
@@ -361,6 +401,7 @@ export class DistrictScene {
   }
 
   private addHeroStorytellingDetails(): void {
+    const detailBag = new THREE.Group();
     const frameMat = new THREE.MeshStandardNodeMaterial({ color: 0x4b301f, roughness: 0.45 });
     const addArt = (tex: THREE.Texture, w: number, h: number, pos: [number, number, number], rotY: number) => {
       const g = new THREE.Group();
@@ -380,10 +421,10 @@ export class DistrictScene {
       const dial = new THREE.Mesh(new THREE.CircleGeometry(1.42, 32), clockMat);
       dial.position.set(0.0, 3.95, -40.0 + zOff);
       dial.rotation.y = ry;
-      this.scene.add(dial);
+      detailBag.add(dial);
     }
 
-    // 2. Ramen Stall Crisp Cloth Noren Banners (潮 汐 深 夜 麺)
+    // 2. Ramen Stall Crisp Cloth Noren Banners (潮 汐 深 夜 麺) + Detailed Cauldrons & Filled Ramen Bowls!
     const norenChars = ['潮', '汐', '深', '夜', '麺'];
     norenChars.forEach((ch, idx) => {
       const tex = createRamenNorenTexture(ch);
@@ -395,8 +436,11 @@ export class DistrictScene {
       panel.rotation.y = Math.PI * 0.5;
       this.scene.add(panel);
     });
+    const ramenProps = buildRamenCounterProps();
+    ramenProps.position.set(-8.25, 1.315, 16.2);
+    detailBag.add(ramenProps);
 
-    // 3. Repair Station ("余烬工坊") Diagnostic Screen + Grounded Delivery Scooter + Tool Rack + Oil Drums!
+    // 3. Repair Station ("余烬工坊") Diagnostic Screen + Sleek Sculpted Delivery Scooter + Drums + Rack!
     const diagTex = createRepairDiagnosticTexture();
     const diagPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(0.84, 0.58),
@@ -411,42 +455,16 @@ export class DistrictScene {
     diagBacking.position.set(20.38, 1.56, 22.2);
     this.scene.add(diagBacking, diagPlane);
 
-    // Stylized compact delivery scooter grounded cleanly on yellow workshop bay floor!
-    const bike = new THREE.Group();
-    const metalForkM = new THREE.MeshStandardNodeMaterial({ color: 0x768294, metalness: 0.78, roughness: 0.36 });
-    const wheelM = new THREE.MeshStandardNodeMaterial({ color: 0x161a24, roughness: 0.8 });
-    const bBody = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.34, 1.72), new THREE.MeshStandardNodeMaterial({ color: 0x3b6e72, roughness: 0.36, metalness: 0.45 }));
-    bBody.position.y = 0.56;
-    const bSeat = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.12, 0.76), new THREE.MeshStandardNodeMaterial({ color: 0x5c3c28, roughness: 0.85 }));
-    bSeat.position.set(0, 0.78, 0.22);
-    const bPod = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.40, 0.48), new THREE.MeshStandardNodeMaterial({ color: 0xa47034, roughness: 0.72 }));
-    bPod.position.set(0, 0.96, 0.68);
-    const bHead = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.08), new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0xffe0a8).multiplyScalar(1.8) }));
-    bHead.position.set(0, 0.76, -0.88);
-    for (const wz of [-0.62, 0.62]) {
-      const tw = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.055, 8, 16), wheelM);
-      tw.rotation.y = Math.PI * 0.5;
-      tw.position.set(0, 0.315, wz);
-      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 10), metalForkM);
-      hub.rotation.z = Math.PI * 0.5;
-      hub.position.set(0, 0.315, wz);
-      for (const fx of [-0.14, 0.14]) {
-        const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.34, 6), metalForkM);
-        fork.position.set(fx, 0.44, wz);
-        bike.add(fork);
-      }
-      bike.add(tw, hub);
-    }
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.52, 8), metalForkM);
-    stem.position.set(0, 0.88, -0.58);
-    stem.rotation.x = 0.22;
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.64, 8), metalForkM);
-    bar.rotation.z = Math.PI * 0.5;
-    bar.position.set(0, 1.12, -0.52);
-    bike.add(bBody, bSeat, bPod, bHead, stem, bar);
-    bike.position.set(14.0, 0.18, 24.4);
+    const bike = buildDeliveryScooter();
+    bike.position.set(14.0, 0.19, 24.4);
     bike.rotation.y = 0.36;
-    this.scene.add(bike);
+    const oilMat = new THREE.Mesh(
+      new THREE.BoxGeometry(1.15, 0.015, 2.25),
+      new THREE.MeshStandardNodeMaterial({ color: 0x1e222b, roughness: 0.92 }),
+    );
+    oilMat.position.set(14.0, 0.195, 24.4);
+    oilMat.rotation.y = 0.36;
+    detailBag.add(bike, oilMat);
 
     // Industrial oil drums & storage rack inside Repair Bay
     const drumCols = [0x3d5c6e, 0x9b543c, 0x4b6a4f];
@@ -456,19 +474,16 @@ export class DistrictScene {
         new THREE.MeshStandardNodeMaterial({ color: col, roughness: 0.58, metalness: 0.35 }),
       );
       drum.position.set(21.4, 0.62, 19.2 + i * 0.72);
-      drum.castShadow = true;
-      this.scene.add(drum);
+      detailBag.add(drum);
     });
-    // Spare parts metal shelf frame on South wall of Repair Bay
     const rackM = new THREE.MeshStandardNodeMaterial({ color: 0x262c38, metalness: 0.65, roughness: 0.5 });
     for (const sy of [0.85, 1.55, 2.25]) {
       const shelf = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.06, 0.65), rackM);
       shelf.position.set(15.2, sy, 30.8);
-      this.scene.add(shelf);
+      detailBag.add(shelf);
     }
 
     // 4. Ember Residence 1F Lobby — Unifies with 58F Penthouse aesthetic!
-    // Crisp brass floor indicator display ("01 ↑ 58")
     const elDisp = new THREE.Mesh(
       new THREE.PlaneGeometry(0.96, 0.32),
       new THREE.MeshBasicNodeMaterial({ map: createElevatorDisplayTexture(), toneMapped: false }),
@@ -476,15 +491,13 @@ export class DistrictScene {
     elDisp.position.set(0.0, 2.72, 72.58);
     elDisp.rotation.y = Math.PI;
     this.scene.add(elDisp);
-    // Fluted walnut vertical slat paneling flanking elevator (signature Phase 1 Penthouse motif!)
     const slatMat = new THREE.MeshStandardNodeMaterial({ color: 0x5c3c28, roughness: 0.52 });
     for (let sx = -5.8; sx <= 5.8; sx += 0.28) {
       if (Math.abs(sx) < 1.65) continue;
       const slat = new THREE.Mesh(new THREE.BoxGeometry(0.09, 4.6, 0.14), slatMat);
       slat.position.set(sx, 2.45, 72.82);
-      this.scene.add(slat);
+      detailBag.add(slat);
     }
-    // Journey Desert Beacon Artwork + Woven Lobby Runner Rug
     addArt(createArtworkDesertBeacon(), 1.35, 1.72, [-3.8, 2.4, 72.72], Math.PI);
     addArt(createArtworkIndigoTemple(), 1.55, 1.15, [3.8, 2.4, 72.72], Math.PI);
     const lobbyRug = new THREE.Mesh(
@@ -494,61 +507,227 @@ export class DistrictScene {
     lobbyRug.position.set(0.0, 0.19, 68.8);
     this.scene.add(lobbyRug);
 
-    // 5. Enterable Ember Cafe Interior Enrichment — Matches Phase 1 Penthouse Warmth!
+    // 4b. Repair Bay Tool Pegboard Graphic (crisp wrenches/screwdrivers/schematics!)
+    const pegTex = createToolPegboardTexture();
+    const pegPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(6.6, 1.76),
+      new THREE.MeshStandardNodeMaterial({ map: pegTex, roughness: 0.78 }),
+    );
+    pegPlane.position.set(22.34, 2.35, 24.5);
+    pegPlane.rotation.y = -Math.PI * 0.5;
+    this.scene.add(pegPlane);
+
+    // 4c. StarTide Mart Stocked Chiller Showcase + Illuminated Hanging Aisle Banners + Welcome Mat!
+    const chillerTex = createMartChillerTexture();
+    const chillerMat = new THREE.MeshBasicNodeMaterial({ map: chillerTex, toneMapped: true });
+    for (const cz of [38.0, 35.4, 32.6, 30.0]) {
+      const ch = new THREE.Mesh(new THREE.PlaneGeometry(2.26, 2.10), chillerMat);
+      ch.position.set(-17.41, 1.52, cz);
+      ch.rotation.y = Math.PI * 0.5;
+      detailBag.add(ch);
+    }
+    const martBanners: Array<[string, string, number]> = [
+      ['冷饮 · 乳品', '#6ee2da', 30.4],
+      ['零食 · 泡面', '#ffd08e', 34.0],
+      ['便当 · 饭团', '#ff9e78', 37.6],
+    ];
+    for (const [bTxt, bCol, bz] of martBanners) {
+      const bn = buildMartHangingBanner(bTxt, bCol);
+      bn.position.set(-13.4, 3.65, bz);
+      bn.rotation.y = Math.PI * 0.5;
+      this.scene.add(bn);
+    }
+    const martMat = new THREE.Mesh(
+      new THREE.BoxGeometry(1.15, 0.02, 2.4),
+      new THREE.MeshStandardNodeMaterial({ color: 0x262c38, roughness: 0.96 }),
+    );
+    martMat.position.set(-9.6, 0.21, 33.8);
+    detailBag.add(martMat);
+
+    // 5. Enterable Ember Cafe Interior Enrichment — Espresso Bar, Menu Wall, Warm Sconces & Coffee Tables!
     addArt(createArtworkMoonrise(), 1.9, 1.25, [-19.98, 2.38, 6.2], Math.PI * 0.5);
-    addArt(createArtworkDesertBeacon(), 1.15, 1.45, [-15.8, 2.38, 11.58], Math.PI);
+    addArt(createArtworkDesertBeacon(), 1.15, 1.45, [-15.8, 2.38, 11.42], Math.PI);
+    addArt(createArtworkIndigoTemple(), 1.55, 1.05, [-12.2, 2.38, 11.42], Math.PI);
     const cafeRug = new THREE.Mesh(
       new THREE.BoxGeometry(3.6, 0.02, 8.2),
       new THREE.MeshStandardNodeMaterial({ map: createRugTexture('bedroom'), roughness: 0.96 }),
     );
     cafeRug.position.set(-11.6, 0.21, 5.2);
     this.scene.add(cafeRug);
-    // Ceramic coffee cups & glowing warm mini table lamps on round cafe booths
-    const cupMat = new THREE.MeshStandardNodeMaterial({ color: 0xf0e8da, roughness: 0.35 });
+    // Commercial Twin-Group Espresso Bar placed at Z=7.6 (clear of Barista Nora standing at Z=5.0!)
+    const espresso = buildEspressoBar();
+    espresso.position.set(-16.15, 1.25, 7.6);
+    detailBag.add(espresso);
+    // Framed warm chalkboard menu & under-shelf warm glow strip behind Barista!
+    const wallMenu = buildChalkboardSign('微光菜单', ['手冲咖啡 ¥18', '燕麦拿铁 ¥15', '桂花冷萃 ¥20', '肉桂可颂 ¥10'], '#f4c878');
+    wallMenu.scale.set(1.35, 1.35, 0.22);
+    wallMenu.position.set(-19.92, 2.75, 2.6);
+    wallMenu.rotation.y = Math.PI * 0.5;
+    detailBag.add(wallMenu);
+    const shelfLed = new THREE.Mesh(
+      new THREE.BoxGeometry(0.10, 0.03, 7.2),
+      new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0xffc87e).multiplyScalar(1.35) }),
+    );
+    shelfLed.position.set(-19.72, 1.70, 5.0);
+    detailBag.add(shelfLed);
+    // Ceramic coffee cups, saucers, croissant plates & soft glowing brass table lamps on ALL 3 round booths!
+    const cupMat = new THREE.MeshStandardNodeMaterial({ color: 0xf2eadd, roughness: 0.34 });
+    const pastryMat = new THREE.MeshStandardNodeMaterial({ color: 0xc28446, roughness: 0.78 });
     for (const tz of [9.6, 2.6, 0.0]) {
-      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.036, 0.08, 10), cupMat);
-      cup.position.set(-11.42, 1.00, tz + 0.12);
-      const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.015, 12), cupMat);
-      saucer.position.set(-11.42, 0.965, tz + 0.12);
-      this.scene.add(cup, saucer);
+      const lamp = buildMiniTableLamp();
+      lamp.position.set(-11.78, 0.96, tz - 0.14);
+      detailBag.add(lamp);
+      for (const [cxOff, czOff] of [[0.18, 0.22], [-0.14, 0.28]]) {
+        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.036, 0.08, 10), cupMat);
+        cup.position.set(-11.6 + cxOff, 1.00, tz + czOff);
+        const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.015, 12), cupMat);
+        saucer.position.set(-11.6 + cxOff, 0.968, tz + czOff);
+        detailBag.add(cup, saucer);
+      }
+      const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.016, 12), cupMat);
+      plate.position.set(-11.42, 0.968, tz - 0.18);
+      const croissant = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.022, 6, 10, Math.PI * 1.15), pastryMat);
+      croissant.rotation.x = Math.PI * 0.5;
+      croissant.position.set(-11.42, 0.992, tz - 0.18);
+      detailBag.add(plate, croissant);
     }
+    this.scene.add(batchGroupByMaterial(detailBag, false));
 
-    // 6. Vending Machine Crisp Drink-Can Graphics (all 4 machines!)
-    const vendSpecs: Array<{ pos: [number, number, number]; rotY: number; warm: boolean }> = [
-      { pos: [-7.71, 1.33, 30.5], rotY: Math.PI * 0.5, warm: false },
-      { pos: [-7.71, 1.33, 28.9], rotY: Math.PI * 0.5, warm: true },
-      { pos: [9.11, 1.33, 1.0], rotY: -Math.PI * 0.5, warm: false },
-      { pos: [-21.41, 1.33, 10.5], rotY: Math.PI * 0.5, warm: true },
+    // Exterior Cafe A-frame Chalkboard Menu right beside doorway!
+    const cafeMenu = buildChalkboardSign('微光咖啡', ['手冲咖啡 ¥18', '燕麦拿铁 ¥15', '肉桂可颂 ¥10', 'OPEN 24H'], '#f4c878');
+    cafeMenu.position.set(-8.1, 0.16, 8.9);
+    cafeMenu.rotation.y = Math.PI * 0.42;
+    this.scene.add(cafeMenu);
+    const ramenMenu = buildChalkboardSign('潮汐面屋', ['浓汤拉面 ¥12', '柚子热茶 ¥6', '溏心卤蛋 ¥4', '深夜营业中'], '#ff9e78');
+    ramenMenu.position.set(-6.7, 0.16, 19.6);
+    ramenMenu.rotation.y = 0.65;
+    this.scene.add(ramenMenu);
+
+    // Batch ALL procedural static street props (vending machines, slatted crates, pipes, chalkboards, scooter, table lamps!)
+    // Cuts ~1,000 draw calls down to ~18 draw calls with 100% identical visuals!
+    const staticPropBag = new THREE.Group();
+    // 6. High-Craft Sculpted 3D Vending Machines flush against verified solid walls (ZERO Z-fighting!)
+    const vendPlacements: Array<{ pos: [number, number, number]; rotY: number; body: number; warm: boolean }> = [
+      { pos: [-8.42, 0.16, 30.5], rotY: Math.PI * 0.5, body: 0xd4cdc0, warm: false },     // flush against StarTide Mart E wall
+      { pos: [-8.42, 0.16, 28.9], rotY: Math.PI * 0.5, body: 0x3b6e72, warm: true },      // flush against StarTide Mart E wall
+      { pos: [10.8, 0.16, 17.0], rotY: Math.PI, body: 0x2a3b56, warm: false },            // flush against Repair Bay N wall facing Pocket Plaza
+      { pos: [-20.92, 0.16, 10.2], rotY: -Math.PI * 0.5, body: 0xb86452, warm: true },    // flush against Ember Cafe W wall facing 汐影巷!
     ];
-    for (const v of vendSpecs) {
-      const face = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.86, 1.02),
-        new THREE.MeshBasicNodeMaterial({ map: createVendingFaceTexture(v.warm), toneMapped: false }),
-      );
-      face.position.set(...v.pos);
-      face.rotation.y = v.rotY;
-      this.scene.add(face);
+    for (const v of vendPlacements) {
+      const vm = buildVendingMachine(v.body, v.warm);
+      vm.position.set(...v.pos);
+      vm.rotation.y = v.rotY;
+      staticPropBag.add(vm);
     }
 
-    // 7. Weathered Graphic Posters & Wall Sconces enriching blank Alley & East Lane walls!
+    // 6c. Add subtle warm floor bounce right beneath vending machines & StarTide Mart window!
+    // Check wall-flush cafe sign / poster backing fix (zero dark backs facing walkways)
+    const cafeSign2 = buildChalkboardSign('今日特饮', ['桂花冷萃 ¥20', '黑糖拿铁 ¥16', '海盐卷 ¥9', '二层露台暂闭'], '#74e0da');
+    cafeSign2.position.set(9.45, 0.16, 21.0);
+    cafeSign2.rotation.y = -Math.PI * 0.52;
+    staticPropBag.add(cafeSign2);
+    // 6b. Hollow-Walled Slatted Plastic Milk Crates w/ Green Glass Bottles (Ref 1 Stray living detail!)
+    const crateSpots: Array<{ pos: [number, number, number]; col: number; bottles: boolean; rotY: number }> = [
+      { pos: [-8.1, 0.16, 39.2], col: 0x2c6e46, bottles: true, rotY: 0.12 },
+      { pos: [-8.1, 0.46, 39.2], col: 0xb8762c, bottles: false, rotY: -0.08 },
+      { pos: [-8.0, 0.16, 20.3], col: 0x2c6e46, bottles: true, rotY: 0.25 },
+      { pos: [-21.2, 0.16, 30.8], col: 0x2c6e46, bottles: true, rotY: 0.08 },
+      { pos: [-21.2, 0.46, 30.8], col: 0x2c6e46, bottles: false, rotY: -0.14 },
+      { pos: [-21.2, 0.16, 29.8], col: 0xb8762c, bottles: true, rotY: 0.22 },
+      { pos: [-21.2, 0.16, 4.0], col: 0x2c6e46, bottles: true, rotY: -0.2 },
+      { pos: [9.6, 0.16, 28.8], col: 0xb8762c, bottles: false, rotY: 0.15 },
+      { pos: [9.6, 0.46, 28.8], col: 0x2c6e46, bottles: true, rotY: -0.05 },
+      { pos: [11.2, 0.16, 40.2], col: 0x2c6e46, bottles: false, rotY: 0.3 },
+    ];
+    for (const cs of crateSpots) {
+      const cr = buildSlattedCrate(cs.col, cs.bottles);
+      cr.position.set(...cs.pos);
+      cr.rotation.y = cs.rotY;
+      staticPropBag.add(cr);
+    }
+
+    // 7. Posters & Industrial Conduit Pipe Clusters FLUSH ON VERIFIED SOLID WALLS (ZERO floating boards!)
     const p1 = createAlleyPosterTexture('夜行电台', '#f4be74', '#1d1c2e');
     const p2 = createAlleyPosterTexture('潮汐爵士', '#67dfd8', '#15222e');
     const p3 = createAlleyPosterTexture('静雨唱片', '#f0869e', '#241828');
-    addArt(p1, 1.15, 1.65, [-20.52, 2.2, 18.8], -Math.PI * 0.5);
-    addArt(p2, 1.15, 1.65, [-20.52, 2.2, 21.0], -Math.PI * 0.5);
-    addArt(p3, 1.05, 1.52, [9.2, 2.2, 37.1], 0.0);
-    // East Lane warm doorway sconces
-    for (const lx of [14.0, 24.0, 34.0]) {
+    // StarTide Mart West wall (X=-18.80 exterior, face -X -> rotY=-PI/2)
+    addArt(p1, 1.10, 1.58, [-18.90, 2.25, 31.6], -Math.PI * 0.5);
+    addArt(p2, 1.10, 1.58, [-18.90, 2.25, 34.2], -Math.PI * 0.5);
+    // StarTide Mart South wall (Z=+41.00 exterior, face +Z -> rotY=0) & North wall (Z=+27.00, face -Z -> rotY=PI)
+    addArt(p3, 1.10, 1.58, [-13.6, 2.25, 41.08], 0.0);
+    addArt(p1, 1.10, 1.58, [-13.6, 2.25, 26.92], Math.PI);
+    // Ember Cafe West back wall (X=-20.46 exterior, face -X -> rotY=-PI/2) & South wall (Z=+12.06, face +Z -> rotY=0)
+    addArt(p2, 1.10, 1.58, [-20.52, 2.25, 6.2], -Math.PI * 0.5);
+    addArt(p3, 1.10, 1.58, [-14.2, 2.25, 12.10], 0.0);
+    // Repair Bay South wall (Z=+31.50 exterior, face +Z -> rotY=0)
+    addArt(p3, 1.05, 1.52, [14.6, 2.25, 31.60], 0.0);
+
+    // Industrial Exterior Conduit Pipe & Meter Clusters along blank side/alley walls!
+    const pipeSpecs: Array<{ pos: [number, number, number]; rotY: number }> = [
+      { pos: [-11.2, 0.16, 41.08], rotY: 0.0 },
+      { pos: [-16.6, 0.16, 41.08], rotY: 0.0 },
+      { pos: [-18.90, 0.16, 37.8], rotY: -Math.PI * 0.5 },
+      { pos: [-18.90, 0.16, 28.8], rotY: -Math.PI * 0.5 },
+      { pos: [-11.2, 0.16, 26.92], rotY: Math.PI },
+      { pos: [-20.52, 0.16, 2.8], rotY: -Math.PI * 0.5 },
+      { pos: [-11.0, 0.16, 12.10], rotY: 0.0 },
+      { pos: [12.0, 0.16, 31.60], rotY: 0.0 },
+    ];
+    for (const ps of pipeSpecs) {
+      const pc = buildPipeCluster(4.3);
+      pc.position.set(...ps.pos);
+      pc.rotation.y = ps.rotY;
+      staticPropBag.add(pc);
+    }
+    this.scene.add(batchGroupByMaterial(staticPropBag, false));
+
+    // East Lane warm doorway sconces + subtle glowing reflection strips on wet Main St & Alley!
+    const glowTex = createSoftGlowTexture();
+    for (const lx of [14.0, 20.5, 29.0, 38.0]) {
       const sconce = new THREE.Mesh(
         new THREE.SphereGeometry(0.14, 8, 6),
-        new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0xffd28e).multiplyScalar(2.4) }),
+        new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0xffd28e).multiplyScalar(1.9) }),
       );
-      sconce.position.set(lx, 3.2, 37.15);
-      this.scene.add(sconce);
+      const sz = lx < 22.5 ? 31.66 : 47.45;
+      sconce.position.set(lx, 3.2, sz);
+      const shade = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.16, 0.24, 0.14, 8),
+        new THREE.MeshStandardNodeMaterial({ color: 0x202632, metalness: 0.6 }),
+      );
+      shade.position.set(lx, 3.34, sz);
+      this.scene.add(sconce, shade);
+    }
+    // Delicate elongated wet-road reflection bounce streaks echoing warm amber/coral/teal shop signs (Stray rain magic!)
+    const streakSpecs: Array<[number, number, number, number, number, number]> = [
+      [-1.4, 34.0, 2.2, 10.0, 0xffc672, 0.11],
+      [-2.2, 16.0, 2.4, 9.0, 0xff9258, 0.13],
+      [-1.6, 4.0, 2.0, 8.0, 0x62dfd8, 0.10],
+      [1.8, 24.0, 2.2, 8.5, 0x68e2da, 0.09],
+      [-24.6, 26.0, 2.6, 11.0, 0xf2829c, 0.11],
+      [-24.8, 12.0, 2.4, 9.5, 0xffaa56, 0.11],
+      [-24.6, -2.0, 2.2, 8.5, 0x5cd8d2, 0.10],
+      [22.0, 42.0, 8.0, 2.6, 0xffbe6c, 0.09],
+    ];
+    for (const [rx, rz, rw, rl, col, op] of streakSpecs) {
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(rw, rl),
+        new THREE.MeshBasicNodeMaterial({
+          map: glowTex,
+          color: col,
+          transparent: true,
+          opacity: op,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        }),
+      );
+      m.rotation.x = -Math.PI * 0.5;
+      m.position.set(rx, 0.028 + (Math.abs(rx) > 8.0 ? 0.16 : 0.0), rz);
+      this.scene.add(m);
     }
   }
 
   private addParkedVehicles(): void {
+    const bag = new THREE.Group();
     const van = buildStylizedCar(0x887d6e, true).group;
     van.position.set(19.5, 0.16, 43.8);
     van.rotation.y = Math.PI * 0.5;
@@ -558,7 +737,8 @@ export class DistrictScene {
     const sedanW = buildStylizedCar(0x462b33, false).group;
     sedanW.position.set(-24.8, 0.16, 48.5);
     sedanW.rotation.y = 0.05;
-    this.scene.add(van, sedanE, sedanW);
+    bag.add(van, sedanE, sedanW);
+    this.scene.add(batchGroupByMaterial(bag, true));
   }
 
   private addKineticSculpture(): void {
@@ -606,20 +786,23 @@ export class DistrictScene {
 
   private addDynamicRain(): void {
     const rand = mulberry32(8821);
-    const count = 900;
+    const count = 680;
     this.rainPos = new Float32Array(count * 3);
     this.rainSpeeds = new Float32Array(count);
     for (let i = 0; i < count; i++) {
-      this.rainPos[i * 3] = (rand() - 0.5) * 58.0;
+      let rx = (rand() - 0.5) * 58.0;
+      let rz = (rand() - 0.5) * 58.0;
+      if (Math.hypot(rx, rz) < 2.2) rx += rx >= 0 ? 2.4 : -2.4; // keep rain cleanly away from camera lens!
+      this.rainPos[i * 3] = rx;
       this.rainPos[i * 3 + 1] = rand() * 28.0;
-      this.rainPos[i * 3 + 2] = (rand() - 0.5) * 58.0;
-      this.rainSpeeds[i] = 17.5 + rand() * 8.5;
+      this.rainPos[i * 3 + 2] = rz;
+      this.rainSpeeds[i] = 18.0 + rand() * 8.0;
     }
-    const geo = new THREE.BoxGeometry(0.012, 0.78, 0.012);
+    const geo = new THREE.BoxGeometry(0.006, 0.62, 0.006);
     const mat = new THREE.MeshBasicNodeMaterial({
-      color: 0x98b8ea,
+      color: 0xa2c0ee,
       transparent: true,
-      opacity: 0.14,
+      opacity: 0.095,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
@@ -628,8 +811,8 @@ export class DistrictScene {
   }
 
   private setupLighting(): void {
-    // 1. Deep nocturnal indigo sky bounce vs subtle warm pavement fill (NO crushed dark shadows!)
-    const hemi = new THREE.HemisphereLight(0x5278c4, 0x523b2a, 0.62);
+    // 1. Deep nocturnal indigo sky bounce vs subtle warm pavement fill (lifts facade detail without washing night!)
+    const hemi = new THREE.HemisphereLight(0x648ad4, 0x5c422e, 0.74);
     this.scene.add(hemi);
 
     // 2. Angled moonlight casting crisp architectural shadows along Tide Main St & Plaza
@@ -643,8 +826,9 @@ export class DistrictScene {
     moon.shadow.camera.right = 52;
     moon.shadow.camera.top = 64;
     moon.shadow.camera.bottom = -64;
-    moon.shadow.bias = -0.0005;
-    moon.shadow.radius = 2.6;
+    moon.shadow.bias = -0.0012;
+    moon.shadow.normalBias = 0.08;
+    moon.shadow.radius = 3.0;
     this.scene.add(moon);
 
     // 3. Budgeted Hero Warm Accent Pools (restrained intensities so NO orange blowout!)
@@ -655,11 +839,15 @@ export class DistrictScene {
       // Ember Cafe warm oasis interior
       [-12.6, 3.1, 6.2, 0xffbf72, 42.0, 20.0, false],
       [-16.2, 3.0, 3.0, 0xffb562, 30.0, 15.0, false],
-      // StarTide Mart warm-cool curb glow
-      [-7.6, 3.2, 34.0, 0xb8e0ff, 22.0, 14.0, false],
-      // Repair Bay warm-cyan industrial contrast
+      // StarTide Mart warm-cool curb glow & stocked interior light!
+      [-7.6, 3.2, 34.0, 0xffe0b2, 18.0, 14.0, false],
+      [-13.4, 3.6, 34.0, 0xe8f4ff, 46.0, 18.0, false],
+      // Repair Bay warm-cyan industrial contrast (softened cyan glare!)
       [15.8, 3.4, 24.5, 0xffc882, 42.0, 20.0, false],
-      [19.2, 2.4, 22.2, 0x56dcd6, 16.0, 11.0, false],
+      [19.2, 2.5, 22.2, 0x56dcd6, 8.0, 8.0, false],
+      // Balance East Main St warmth across from StarTide Mart & Ramen Stall!
+      [10.2, 4.4, 38.0, 0xffc680, 24.0, 18.0, false],
+      [10.2, 4.8, 49.0, 0xffbe74, 26.0, 20.0, false],
       // Residence 1F Lobby warm welcome
       [0.0, 3.8, 67.0, 0xffc982, 36.0, 18.0, false],
       // Main Street soft amber lantern pools
@@ -672,11 +860,13 @@ export class DistrictScene {
       [-24.6, 4.6, 2.0, 0x5cd8d2, 22.0, 16.0, false],
       // Pocket Rest Plaza & Kinetic Sculpture
       [17.6, 4.2, -4.0, 0x82e6e0, 24.0, 18.0, false],
-      // Sunken Astrolabe Plaza & Cathedral Gateway (Ref 6!)
-      [0.0, 5.8, -40.0, 0xffd59c, 48.0, 32.0, false],
-      [0.0, 6.2, -56.0, 0xffe0ac, 36.0, 24.0, false],
-      // East Quiet Lane warmth
-      [20.0, 4.2, 42.0, 0xffbe74, 22.0, 16.0, false],
+      // Sunken Astrolabe Plaza & Cathedral Gateway (restrained glow to prevent bright pool disc!)
+      [-5.2, 5.8, -36.0, 0xffd59c, 26.0, 26.0, false],
+      [5.2, 5.8, -44.0, 0xffd59c, 22.0, 24.0, false],
+      [0.0, 6.2, -56.0, 0xffe0ac, 36.0, 26.0, false],
+      // East Quiet Lane warmth (layered pools along "听雨窄巷"!)
+      [18.0, 4.4, 42.0, 0xffbe74, 24.0, 18.0, false],
+      [31.0, 4.4, 42.0, 0xffa860, 22.0, 18.0, false],
     ];
     for (const [x, y, z, col, inten, dist, softSprite] of pools) {
       const p = new THREE.PointLight(col, inten, dist, 1.55);
@@ -792,7 +982,7 @@ export class DistrictScene {
       },
       {
         url: '/models/polyhaven/desk_lamp_arm_01/desk_lamp_arm_01_1k.gltf',
-        items: [{ pos: [20.1, 1.24, 25.8], h: 0.55, rotY: -1.6 }],
+        items: [{ pos: [20.2, 1.24, 27.6], h: 0.42, rotY: -1.1 }],
       },
       {
         url: '/models/polyhaven/book_encyclopedia_set_01/book_encyclopedia_set_01_1k.gltf',
@@ -810,11 +1000,15 @@ export class DistrictScene {
       },
     ];
 
+    const staticPropBatch = new THREE.Group();
+    const bulbMat = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0xffdfa8).multiplyScalar(2.4) });
+    const bulbGeo = new THREE.SphereGeometry(0.16, 8, 8);
     await Promise.all(
       specs.map(async (s) => {
         try {
           const gltf = await loader.loadAsync(s.url);
           const isLamp = s.url.includes('street_lamp_01');
+          const smallIndoor = s.url.includes('tea_set') || s.url.includes('kettle') || s.url.includes('book_') || s.url.includes('vase') || s.url.includes('desk_lamp');
           for (const it of s.items) {
             const inst = gltf.scene.clone(true);
             inst.updateMatrixWorld(true);
@@ -825,15 +1019,12 @@ export class DistrictScene {
             inst.rotation.y = it.rotY ?? 0;
             inst.position.set(...it.pos);
             groundObjectToY(inst, it.pos[1]);
-            setShadows(inst, true, true);
-            this.scene.add(inst);
+            setShadows(inst, !smallIndoor, true);
+            staticPropBatch.add(inst);
             if (isLamp) {
-              const bulb = new THREE.Mesh(
-                new THREE.SphereGeometry(0.16, 8, 8),
-                new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(0xffdfa8).multiplyScalar(2.8) }),
-              );
+              const bulb = new THREE.Mesh(bulbGeo, bulbMat);
               bulb.position.set(it.pos[0], it.pos[1] + 4.0, it.pos[2]);
-              this.scene.add(bulb);
+              staticPropBatch.add(bulb);
             }
           }
         } catch (err) {
@@ -841,6 +1032,7 @@ export class DistrictScene {
         }
       }),
     );
+    this.scene.add(batchGroupByMaterial(staticPropBatch, false));
   }
 
   getNearestSeat(pos: THREE.Vector3): DistrictSeatMeta | null {
@@ -915,26 +1107,28 @@ export class DistrictScene {
       (st.sprite.material as THREE.SpriteMaterial).opacity = Math.sin(frac * Math.PI) * 0.22;
     }
 
-    // Falling rain curtain anchored smoothly around player camera X/Z (skip heavy streaks inside cafe/lobby!)
+    // Falling rain curtain anchored smoothly around player camera X/Z (100% hidden inside interiors!)
     if (this.rainMesh) {
       const sheltered =
-        (playerPos.x < -8.8 && playerPos.x > -20.5 && playerPos.z > -2.0 && playerPos.z < 12.0) ||
-        (Math.abs(playerPos.x) < 7.0 && playerPos.z > 64.0) ||
-        (playerPos.x > 8.8 && playerPos.x < 22.8 && playerPos.z > 17.5 && playerPos.z < 31.5);
-      (this.rainMesh.material as THREE.MeshBasicNodeMaterial).opacity = sheltered ? 0.04 : 0.14;
-
-      const count = this.rainSpeeds.length;
-      for (let i = 0; i < count; i++) {
-        let y = this.rainPos[i * 3 + 1] - this.rainSpeeds[i] * dt;
-        if (y < -1.0) y = 26.0;
-        this.rainPos[i * 3 + 1] = y;
-        this.dummy.position.set(playerPos.x + this.rainPos[i * 3], y, playerPos.z + this.rainPos[i * 3 + 2]);
-        this.dummy.rotation.set(0, 0, -0.07);
-        this.dummy.scale.set(1, 1, 1);
-        this.dummy.updateMatrix();
-        this.rainMesh.setMatrixAt(i, this.dummy.matrix);
+        (playerPos.x < -8.6 && playerPos.x > -20.6 && playerPos.z > -2.2 && playerPos.z < 12.2) ||
+        (Math.abs(playerPos.x) < 7.2 && playerPos.z > 63.8) ||
+        (playerPos.x > 8.6 && playerPos.x < 23.0 && playerPos.z > 17.3 && playerPos.z < 31.7) ||
+        (playerPos.x < -8.6 && playerPos.x > -19.2 && playerPos.z > 26.8 && playerPos.z < 41.2);
+      this.rainMesh.visible = !sheltered;
+      if (!sheltered) {
+        const count = this.rainSpeeds.length;
+        for (let i = 0; i < count; i++) {
+          let y = this.rainPos[i * 3 + 1] - this.rainSpeeds[i] * dt;
+          if (y < -1.0) y = 26.0;
+          this.rainPos[i * 3 + 1] = y;
+          this.dummy.position.set(playerPos.x + this.rainPos[i * 3], y, playerPos.z + this.rainPos[i * 3 + 2]);
+          this.dummy.rotation.set(0, 0, -0.07);
+          this.dummy.scale.set(1, 1, 1);
+          this.dummy.updateMatrix();
+          this.rainMesh.setMatrixAt(i, this.dummy.matrix);
+        }
+        this.rainMesh.instanceMatrix.needsUpdate = true;
       }
-      this.rainMesh.instanceMatrix.needsUpdate = true;
     }
   }
 

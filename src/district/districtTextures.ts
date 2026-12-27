@@ -296,6 +296,87 @@ export function createVendingFaceTexture(warm = false): THREE.CanvasTexture {
   return finalize(c);
 }
 
+/** Crisp Tool Pegboard graphic with wrench, pliers, screwdriver & hanging cable silhouettes for Repair Bay! */
+export function createToolPegboardTexture(): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(1024, 320);
+  ctx.fillStyle = '#202630';
+  ctx.fillRect(0, 0, 1024, 320);
+  // Subtle pegboard dot matrix
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  for (let y = 16; y < 320; y += 22) {
+    for (let x = 16; x < 1024; x += 22) {
+      ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.strokeStyle = '#3c4656';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(5, 5, 1014, 310);
+
+  // Stylized hanging wrench silhouettes (left rack)
+  ctx.fillStyle = '#9aa6b6';
+  for (let i = 0; i < 6; i++) {
+    const x = 66 + i * 38;
+    const h = 90 + i * 16;
+    ctx.fillRect(x, 54, 12, h);
+    ctx.beginPath(); ctx.arc(x + 6, 54, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#202630';
+    ctx.beginPath(); ctx.arc(x + 6, 46, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#9aa6b6';
+  }
+  // Screwdrivers with warm amber/teal handles
+  const handles = ['#d48c3e', '#d48c3e', '#4aa8a4', '#4aa8a4', '#c45a48'];
+  handles.forEach((col, i) => {
+    const x = 340 + i * 34;
+    ctx.fillStyle = col;
+    ctx.fillRect(x, 48, 16, 54);
+    ctx.fillStyle = '#b6c0ce';
+    ctx.fillRect(x + 5, 102, 6, 86);
+  });
+  // Coiled diagnostic cables (right rack)
+  ctx.strokeStyle = '#c97848';
+  ctx.lineWidth = 8;
+  ctx.beginPath(); ctx.arc(680, 145, 52, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#48b8b2';
+  ctx.beginPath(); ctx.arc(820, 155, 44, 0, Math.PI * 2); ctx.stroke();
+  // Blueprint schematic sheet pinned bottom-left
+  ctx.fillStyle = '#183854';
+  ctx.fillRect(540, 210, 420, 86);
+  ctx.strokeStyle = '#78e0da';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(548, 218, 404, 70);
+  ctx.fillStyle = '#9ef0ec';
+  ctx.font = '600 18px monospace';
+  ctx.fillText('RELAY SCHEMATIC // TIDE BLOCK 04', 568, 260);
+  return finalize(c);
+}
+
+/** Crisp Chiller Showcase Texture for StarTide Mart rear refrigerated drink wall! */
+export function createMartChillerTexture(): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(512, 512);
+  ctx.fillStyle = '#dceaf4';
+  ctx.fillRect(0, 0, 512, 512);
+  const cols = ['#56c4dc', '#e8687a', '#f2ba54', '#58b478', '#7898e0', '#e8e2d4', '#d87a4a'];
+  for (let row = 0; row < 5; row++) {
+    const sy = 26 + row * 94;
+    ctx.fillStyle = '#2c3a4c';
+    ctx.fillRect(0, sy + 72, 512, 12);
+    for (let col = 0; col < 10; col++) {
+      ctx.fillStyle = cols[(row * 3 + col) % cols.length];
+      const bx = 14 + col * 49;
+      ctx.fillRect(bx, sy + 14, 34, 58);
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.fillRect(bx + 5, sy + 20, 7, 46);
+    }
+  }
+  // Vertical glass door divider
+  ctx.fillStyle = '#1d2632';
+  ctx.fillRect(250, 0, 12, 512);
+  ctx.strokeStyle = '#1d2632';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(5, 5, 502, 502);
+  return finalize(c);
+}
+
 /** Soft billowing radial steam puff sprite texture for Ramen Stall & manhole vents. */
 export function createSteamSpriteTexture(): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(128, 128);

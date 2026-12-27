@@ -369,17 +369,20 @@ def add_sculpted_building(
                 else:
                     wm = glass_dark
 
-                # Window frame surround + mullion + protruding sill
+                # Window frame surround + glass pane strictly OUTSIDE backing box + proud mullions!
                 b.add_box((wp.x + fn.x * 0.06, wp.y + fn.y * 0.06, fz),
                           (abs(fu.x) * (win_w + 0.24) + abs(fn.x) * 0.22,
                            abs(fu.y) * (win_w + 0.24) + abs(fn.y) * 0.22, win_h + 0.24), dark_mat)
-                b.add_box((wp.x + fn.x * 0.01, wp.y + fn.y * 0.01, fz),
-                          (abs(fu.x) * win_w + abs(fn.x) * 0.08,
-                           abs(fu.y) * win_w + abs(fn.y) * 0.08, win_h), wm)
-                # Center vertical mullion
-                b.add_box((wp.x + fn.x * 0.08, wp.y + fn.y * 0.08, fz),
-                          (abs(fu.x) * 0.06 + abs(fn.x) * 0.14,
-                           abs(fu.y) * 0.06 + abs(fn.y) * 0.14, win_h), dark_mat)
+                b.add_box((wp.x + fn.x * 0.145, wp.y + fn.y * 0.145, fz),
+                          (abs(fu.x) * win_w + abs(fn.x) * 0.07,
+                           abs(fu.y) * win_w + abs(fn.y) * 0.07, win_h), wm)
+                # Center vertical mullion & upper transom sitting proud of glass
+                b.add_box((wp.x + fn.x * 0.19, wp.y + fn.y * 0.19, fz),
+                          (abs(fu.x) * 0.06 + abs(fn.x) * 0.06,
+                           abs(fu.y) * 0.06 + abs(fn.y) * 0.06, win_h + 0.04), dark_mat)
+                b.add_box((wp.x + fn.x * 0.19, wp.y + fn.y * 0.19, fz + win_h * 0.18),
+                          (abs(fu.x) * (win_w + 0.04) + abs(fn.x) * 0.06,
+                           abs(fu.y) * (win_w + 0.04) + abs(fn.y) * 0.06, 0.06), dark_mat)
                 # Projecting stone sill ledge
                 b.add_box((wp.x + fn.x * 0.16, wp.y + fn.y * 0.16, fz - win_h * 0.5 - 0.10),
                           (abs(fu.x) * (win_w + 0.40) + abs(fn.x) * 0.30,
